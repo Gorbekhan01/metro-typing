@@ -357,7 +357,7 @@
     <div class="typing-section">
       {#if !gameFinished && !showStartModal}
         <div class="ghost-prompt-box">
-          <div class="ghost-label">نام ایستگاه بعدی (با کمترین شفافیت):</div>
+          <div class="ghost-label">نام ایستگاه</div>
           <div class="ghost-text-wrapper">
             <div class="ghost-text">{targetStation.name}</div>
             <input 
