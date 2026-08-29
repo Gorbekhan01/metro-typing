@@ -206,7 +206,7 @@
     <div class="stats-bar">
       <div class="stat-box">سرعت: <strong>{wpm} WPM</strong></div>
       <div class="stat-box">دقت: <strong>{accuracy}%</strong></div>
-      <div class="stat-box">زمان: <strong>{elapsedTime}ث</strong></div>
+      <div class="stat-box">زمان: <strong>{elapsedTime} ثانیه</strong></div>
       {#if !showStartModal && !gameFinished}
         <button class="pause-btn" onclick={togglePause}>
           {isPaused ? '▶️ ادامه' : '⏸️ توقف'}
