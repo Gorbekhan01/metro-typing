@@ -709,6 +709,12 @@
 		text-align: right;
 	}
 
+	@media (max-width: 600px) {
+		.game-container {
+			padding: 12px 12px;
+		}
+	}
+
 	/* Compact Header */
 	.compact-header {
 		display: flex;
@@ -721,6 +727,13 @@
 		margin-bottom: 16px;
 		flex-wrap: wrap;
 		gap: 12px;
+	}
+
+	@media (max-width: 768px) {
+		.compact-header {
+			padding: 10px 14px;
+			gap: 10px;
+		}
 	}
 
 	.header-title-wrapper {
@@ -764,6 +777,13 @@
 		display: flex;
 		gap: 10px;
 		align-items: center;
+		flex-wrap: wrap;
+	}
+
+	@media (max-width: 768px) {
+		.stats-bar {
+			gap: 8px;
+		}
 	}
 
 	.stat-box {
@@ -946,6 +966,7 @@
 	@media (max-width: 900px) {
 		.main-workspace {
 			grid-template-columns: 1fr;
+			gap: 16px;
 		}
 	}
 
@@ -976,8 +997,16 @@
 		text-align: center;
 	}
 
+	@media (max-width: 480px) {
+		.modal-content {
+			padding: 20px;
+			max-width: 95%;
+		}
+	}
+
 	.records-modal {
 		width: 500px;
+		max-width: 95%;
 		max-height: 80vh;
 		overflow-y: auto;
 	}
@@ -1102,7 +1131,7 @@
 	.ghost-prompt-box {
 		background: #161616;
 		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
-		padding: 35px 20px;
+		padding: clamp(20px, 4vw, 35px) 16px;
 		border-radius: 12px;
 		text-align: center;
 		position: relative;
@@ -1121,7 +1150,7 @@
 	}
 
 	.ghost-text {
-		font-size: 3rem;
+		font-size: clamp(1.8rem, 4.5vw, 3rem);
 		font-weight: 600;
 		color: #ffffff;
 		opacity: 0.25;
@@ -1132,7 +1161,7 @@
 	}
 
 	.ghost-text-chars {
-		font-size: 3rem;
+		font-size: clamp(1.8rem, 4.5vw, 3rem);
 		font-weight: 600;
 		text-align: center;
 		user-select: none;
@@ -1173,7 +1202,7 @@
 		height: 100%;
 		background: transparent;
 		border: none;
-		font-size: 3rem;
+		font-size: clamp(1.8rem, 4.5vw, 3rem);
 		font-weight: 600;
 		font-family: inherit;
 		text-align: center;
@@ -1241,7 +1270,7 @@
 
 	.metro-map {
 		width: 100%;
-		height: 350px;
+		height: clamp(250px, 40vh, 350px);
 		display: block;
 		background: #101010;
 	}
