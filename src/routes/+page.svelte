@@ -23,7 +23,7 @@
 		selectStationLabel: 'انتخاب ایستگاه مبدأ:',
 		startBtn: 'شروع 🚀',
 		collisionTitle: '🔀 تقاطع خطوط مترو',
-		collisionReached: 'شما به ایستگاه تقاطعی',
+		collisionReached: ' ایستگاه تقاطعی',
 		collisionDesc: 'مایلید مسیر را با کدام خط دیگر ادامه دهید؟',
 		continueWith: 'ادامه با',
 		continueSame: 'ادامه همین مسیر ➔',
