@@ -13,6 +13,7 @@
 		pause: '⏸️ توقف',
 		resume: '▶️ ادامه',
 		changeStart: 'تغییر مبدأ 📍',
+		startAgain: 'شروع مجدد',
 		langButton: '🌐 زبان / Lang',
 		recordsButton: '📊 سوابق / Records',
 		selectStartTitle: 'انتخاب زبان و ایستگاه شروع مسیر',
@@ -328,15 +329,15 @@
 			<div class="stat-box">{t.speed}: <strong>{wpm} WPM</strong></div>
 			<div class="stat-box">{t.accuracy}: <strong>{accuracy}%</strong></div>
 			<div class="stat-box">{t.time}: <strong>{elapsedTime}s</strong></div>
-			<button class="lang-btn" onclick={resetGame}>
-				{t.langButton} ({lang.toUpperCase()})
+			<button class="start-again-btn" onclick={resetGame}>
+				{t.startAgain}
 			</button>
 			{#if !showStartModal && !gameFinished}
 				<button class="pause-btn" onclick={togglePause}>
 					{isPaused ? t.resume : t.pause}
 				</button>
 			{/if}
-			<button class="select-start-btn" onclick={resetGame}>{t.changeStart}</button>
+			<!-- <button class="select-start-btn" onclick={resetGame}>{t.changeStart}</button> -->
 			<a
 				href="https://github.com/Gorbekhan01"
 				target="_blank"
@@ -802,7 +803,7 @@
 
 	.pause-btn,
 	.select-start-btn,
-	.lang-btn,
+	.start-again-btn,
 	.github-btn {
 		background: #222222;
 		color: #ffffff;
@@ -822,10 +823,15 @@
 	}
 	.pause-btn:hover,
 	.select-start-btn:hover,
-	.lang-btn:hover,
+	.start-again-btn:hover,
 	.github-btn:hover {
 		background: #333333;
 		color: #ffffff;
+	}
+
+	.start-again-btn {
+		color : #333333;
+		background: #ffffff;
 	}
 
 	/* Language Options Row */
