@@ -1,51 +1,57 @@
-<script>
+<script lang="ts">
 	import { metroLines, getInterchangeLines } from '$lib/metroLib';
-	import { fade } from 'svelte/transition';
+	import { refract } from '$lib/utils/refraction';
+	import type { LanguageMode, MetroLine, MetroStation, TypingRecord } from '$lib/types';
+	import { fade, fly } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
 	import { tick } from 'svelte';
 
-	let lang = $state('fa'); // 'fa' or 'en'
+	let lang = $state<LanguageMode>('fa');
 
 	const t = {
-		title: '🚇 مترو تایپینگ',
+		title: 'مترو تایپینگ',
+		subtitle: 'تست سرعت تایپ روی خطوط متروی تهران',
 		speed: 'سرعت',
 		accuracy: 'دقت',
 		time: 'زمان',
-		pause: '⏸️ توقف',
-		resume: '▶️ ادامه',
-		changeStart: 'تغییر مبدأ 📍',
+		pause: 'توقف',
+		resume: 'ادامه',
 		startAgain: 'شروع مجدد',
-		langButton: '🌐 زبان / Lang',
-		recordsButton: '📊 سوابق / Records',
-		selectStartTitle: 'انتخاب زبان و ایستگاه شروع مسیر',
-		selectStartDesc: 'لطفاً زبان تایپ، خط و ایستگاه آغازین خود را انتخاب کنید:',
-		selectLangLabel: 'انتخاب زبان تایپ (Language):',
-		selectLineLabel: 'انتخاب خط مترو:',
-		selectStationLabel: 'انتخاب ایستگاه مبدأ:',
-		startBtn: 'شروع 🚀',
-		collisionTitle: '🔀 تقاطع خطوط مترو',
-		collisionReached: ' ایستگاه تقاطعی',
+		recordsButton: 'سوابق',
+		selectStartTitle: 'تنظیمات مسیر و زبان',
+		selectStartDesc: 'زبان تایپ، خط مترو و ایستگاه مبدأ خود را انتخاب کنید.',
+		selectLangLabel: 'زبان تایپ',
+		selectLineLabel: 'خط مترو',
+		selectStationLabel: 'ایستگاه مبدأ',
+		startBtn: 'شروع مسیر',
+		collisionTitle: 'تقاطع خطوط مترو',
+		collisionReached: 'ایستگاه تقاطعی',
 		collisionDesc: 'مایلید مسیر را با کدام خط دیگر ادامه دهید؟',
 		continueWith: 'ادامه با',
-		continueSame: 'ادامه همین مسیر ➔',
-		lineEndTitle: '🏁 پایان خط',
+		continueSame: 'ادامه همین مسیر',
+		lineEndTitle: 'پایان خط',
 		lineEndDesc:
-			'شما به انتهای این خط مترو رسیدید. مایلید دوره را به پایان برسانید یا مسیر را به صورت معکوس (برگشت) ادامه دهید؟',
-		reverseDir: 'ادامه مسیر به صورت معکوس ◀',
-		finish: 'پایان',
-		pausedTitle: '⏸️ حرکت متوقف شده است',
-		pausedDesc: 'برای ادامه تایپ روی دکمه زیر کلیک کنید.',
-		congrats: '🎉 تبریک! مسیر کامل شد',
-		restart: 'شروع مجدد 🔄',
-		currentStation: '📍 ایستگاه فعلی:',
-		progress: 'پیشرفت:',
-		stationNameLabel: 'نام ایستگاه'
-	};
+			'به انتهای این خط رسیدید. می‌توانید مسیر را به صورت برگشت ادامه دهید یا دوره را به پایان برسانید.',
+		reverseDir: 'ادامه مسیر برگشت',
+		finish: 'پایان و ثبت رکورد',
+		pausedTitle: 'تایپ متوقف شد',
+		pausedDesc: 'برای ادامه تایپ روی دکمه زیر کلیک کنید یا کلید Esc را بزنید.',
+		congrats: 'مسیر کامل شد',
+		restart: 'شروع مجدد',
+		currentStation: 'ایستگاه فعلی',
+		progress: 'پیشرفت',
+		stationNameLabel: 'نام ایستگاه را تایپ کنید',
+		recordsTitle: 'سوابق تایپ',
+		noRecords: 'هنوز رکوردی ثبت نشده است. یک مسیر را به پایان برسانید.',
+		close: 'بستن',
+		backToMain: 'بازگشت به منو'
+	} as const;
 
 	let currentLineIndex = $state(0);
-	let currentLine = $derived(metroLines[currentLineIndex]);
+	let currentLine = $derived<MetroLine>(metroLines[currentLineIndex]);
 
 	let currentIndex = $state(0);
-	let direction = $state(1); // 1 for forward, -1 for backward
+	let direction = $state<1 | -1>(1);
 	let typedText = $state('');
 	let gameFinished = $state(false);
 	let isPaused = $state(false);
@@ -57,8 +63,7 @@
 
 	// Records modal state
 	let showRecordsModal = $state(false);
-	/** @type {any[]} */
-	let storedRecords = $state([]);
+	let storedRecords = $state<TypingRecord[]>([]);
 
 	// Custom dropdown open states
 	let isLineDropdownOpen = $state(false);
@@ -66,38 +71,32 @@
 
 	// Line collision / interchange popup state
 	let showCollisionModal = $state(false);
-	/** @type {any[]} */
-	let interchangeOptions = $state([]);
+	let interchangeOptions = $state<MetroLine[]>([]);
 	let pendingStationName = $state('');
 
 	// Line End / Course End modal state
 	let showLineEndModal = $state(false);
 
 	// Typing stats
-	/** @type {number | null} */
-	let startTime = $state(null);
+	let startTime = $state<number | null>(null);
 	let totalCharsTyped = $state(0);
 	let correctCharsTyped = $state(0);
 	let elapsedTime = $state(0);
-	/** @type {any} */
-	let timerInterval = $state(null);
+	let timerInterval = $state<ReturnType<typeof setInterval> | null>(null);
 
-	/** @type {HTMLInputElement | null} */
-	let typingInputRef = $state(null);
-	/** @type {HTMLInputElement | null} */
-	let hiddenInputRef = $state(null);
+	let typingInputRef = $state<HTMLInputElement | null>(null);
+	let hiddenInputRef = $state<HTMLInputElement | null>(null);
 
-	let targetStation = $derived(currentLine.stations[currentIndex]);
+	let targetStation = $derived<MetroStation | undefined>(currentLine.stations[currentIndex]);
 
-	/** @param {any} station */
-	const getStationName = (station) => (lang === 'en' ? station.nameEn : station.nameFa);
-	/** @param {any} line */
-	const getLineName = (line) => (lang === 'en' ? line.nameEn : line.nameFa);
+	const getStationName = (station: MetroStation): string =>
+		lang === 'en' ? station.nameEn : station.nameFa;
+
+	const getLineName = (line: MetroLine): string => (lang === 'en' ? line.nameEn : line.nameFa);
 
 	let targetStationName = $derived(targetStation ? getStationName(targetStation) : '');
 
-	/** @param {string} _char @param {number} idx */
-	function getEnglishCharClass(_char, idx) {
+	function getEnglishCharClass(_char: string, idx: number): string {
 		if (idx >= typedText.length) return 'char-untyped';
 		let errorFound = false;
 		for (let i = 0; i <= idx; i++) {
@@ -109,14 +108,19 @@
 		return errorFound ? 'char-error' : 'char-correct';
 	}
 
-	// Calculate progress percent based on direction
 	let progressPercent = $derived(
-		direction === 1
-			? (currentIndex / (currentLine.stations.length - 1)) * 100
-			: ((currentLine.stations.length - 1 - currentIndex) / (currentLine.stations.length - 1)) * 100
+		currentLine.stations.length <= 1
+			? 100
+			: direction === 1
+				? (currentIndex / (currentLine.stations.length - 1)) * 100
+				: ((currentLine.stations.length - 1 - currentIndex) /
+						(currentLine.stations.length - 1)) *
+					100
 	);
 
-	let wpm = $derived(elapsedTime > 0 ? Math.round(correctCharsTyped / 5 / (elapsedTime / 60)) : 0);
+	let wpm = $derived(
+		elapsedTime > 0 ? Math.round(correctCharsTyped / 5 / (elapsedTime / 60)) : 0
+	);
 	let accuracy = $derived(
 		totalCharsTyped > 0 ? Math.round((correctCharsTyped / totalCharsTyped) * 100) : 100
 	);
@@ -128,12 +132,43 @@
 	let viewBoxX = $derived(targetStation ? targetStation.x - 60 : 0);
 	let viewBoxY = $derived(targetStation ? targetStation.y - 60 : 0);
 
-	let selectedStartLine = $derived(metroLines[selectedStartLineIndex]);
-	let selectedStartStation = $derived(
+	let selectedStartLine = $derived<MetroLine>(metroLines[selectedStartLineIndex]);
+	let selectedStartStation = $derived<MetroStation>(
 		selectedStartLine.stations[selectedStartStationIndex] || selectedStartLine.stations[0]
 	);
 
-	function resetGame() {
+	let hasOpenModal = $derived(
+		showStartModal || showRecordsModal || showCollisionModal || showLineEndModal || isPaused
+	);
+
+	$effect(() => {
+		if (typeof document !== 'undefined') {
+			document.body.style.overflow = hasOpenModal ? 'hidden' : '';
+		}
+		return () => {
+			if (typeof document !== 'undefined') {
+				document.body.style.overflow = '';
+			}
+		};
+	});
+
+	function handleWindowKeydown(e: KeyboardEvent): void {
+		if (e.key !== 'Escape') return;
+		if (isLineDropdownOpen || isStationDropdownOpen) {
+			isLineDropdownOpen = false;
+			isStationDropdownOpen = false;
+			return;
+		}
+		if (showRecordsModal) {
+			showRecordsModal = false;
+			return;
+		}
+		if (isPaused) {
+			togglePause();
+		}
+	}
+
+	function resetGame(): void {
 		if (timerInterval) clearInterval(timerInterval);
 		showStartModal = true;
 		showRecordsModal = false;
@@ -147,19 +182,29 @@
 		correctCharsTyped = 0;
 	}
 
-	function openRecordsModal() {
+	function openRecordsModal(): void {
 		if (typeof window !== 'undefined') {
-			storedRecords = JSON.parse(localStorage.getItem('metro_typing_records') || '[]');
+			storedRecords = JSON.parse(
+				localStorage.getItem('metro_typing_records') || '[]'
+			) as TypingRecord[];
 		}
 		showRecordsModal = true;
 	}
 
-	function backToMainFromRecords() {
+	function backToMainFromRecords(): void {
 		showRecordsModal = false;
 		resetGame();
 	}
 
-	function startJourney() {
+	function focusActiveInput(): void {
+		if (lang === 'en') {
+			hiddenInputRef?.focus();
+		} else {
+			typingInputRef?.focus();
+		}
+	}
+
+	function startJourney(): void {
 		currentLineIndex = selectedStartLineIndex;
 		currentIndex = selectedStartStationIndex;
 		direction = 1;
@@ -168,6 +213,8 @@
 		isPaused = false;
 		showStartModal = false;
 		showLineEndModal = false;
+		isLineDropdownOpen = false;
+		isStationDropdownOpen = false;
 		startTime = Date.now();
 		totalCharsTyped = 0;
 		correctCharsTyped = 0;
@@ -181,22 +228,21 @@
 		}, 1000);
 
 		tick().then(() => {
-			if (lang === 'en') {
-				hiddenInputRef?.focus();
-			} else {
-				typingInputRef?.focus();
-			}
+			focusActiveInput();
 		});
 	}
 
-	function togglePause() {
+	function togglePause(): void {
 		isPaused = !isPaused;
+		if (!isPaused) {
+			tick().then(() => focusActiveInput());
+		}
 	}
 
-	/** @param {any} e */
-	function handleInput(e) {
+	function handleInput(e: Event): void {
 		if (gameFinished || showCollisionModal || showLineEndModal || isPaused) return;
-		const val = e.target.value;
+		const target = e.currentTarget as HTMLInputElement;
+		const val = target.value;
 		totalCharsTyped++;
 
 		if (targetStationName.toLowerCase().startsWith(val.toLowerCase())) {
@@ -220,7 +266,7 @@
 		}
 	}
 
-	async function advanceStation() {
+	async function advanceStation(): Promise<void> {
 		const nextIndex = currentIndex + direction;
 		if (nextIndex >= 0 && nextIndex < currentLine.stations.length) {
 			currentIndex = nextIndex;
@@ -231,8 +277,7 @@
 		}
 	}
 
-	/** @param {any} line */
-	async function selectInterchangeLine(line) {
+	async function selectInterchangeLine(line: MetroLine): Promise<void> {
 		const targetLineIdx = metroLines.findIndex((l) => l.id === line.id);
 		if (targetLineIdx !== -1) {
 			currentLineIndex = targetLineIdx;
@@ -261,43 +306,31 @@
 		showCollisionModal = false;
 		typedText = '';
 		await tick();
-		if (lang === 'en') {
-			hiddenInputRef?.focus();
-		} else {
-			typingInputRef?.focus();
-		}
+		focusActiveInput();
 	}
 
-	async function continueSameLine() {
+	async function continueSameLine(): Promise<void> {
 		showCollisionModal = false;
-		advanceStation();
+		await advanceStation();
 		await tick();
-		if (lang === 'en') {
-			hiddenInputRef?.focus();
-		} else {
-			typingInputRef?.focus();
-		}
+		focusActiveInput();
 	}
 
-	async function reverseDirectionAndContinue() {
+	async function reverseDirectionAndContinue(): Promise<void> {
 		showLineEndModal = false;
-		direction = direction * -1;
-		advanceStation();
+		direction = direction === 1 ? -1 : 1;
+		await advanceStation();
 		await tick();
-		if (lang === 'en') {
-			hiddenInputRef?.focus();
-		} else {
-			typingInputRef?.focus();
-		}
+		focusActiveInput();
 	}
 
-	function finishCourse() {
+	function finishCourse(): void {
 		showLineEndModal = false;
 		gameFinished = true;
 		if (timerInterval) clearInterval(timerInterval);
 
 		if (typeof window !== 'undefined') {
-			const record = {
+			const record: TypingRecord = {
 				date: new Date().toISOString(),
 				lineName: getLineName(currentLine),
 				lang: lang === 'fa' ? 'فارسی (FA)' : 'English (EN)',
@@ -305,75 +338,301 @@
 				accuracy,
 				time: elapsedTime
 			};
-			const existing = JSON.parse(localStorage.getItem('metro_typing_records') || '[]');
+			const existing = JSON.parse(
+				localStorage.getItem('metro_typing_records') || '[]'
+			) as TypingRecord[];
 			existing.unshift(record);
 			localStorage.setItem('metro_typing_records', JSON.stringify(existing));
 		}
 	}
 </script>
 
-<div class="game-container" dir="rtl">
-	<!-- Compact Header -->
-	<header class="compact-header">
-		<div class="header-title-wrapper">
-			<h1>{t.title}</h1>
-			<button class="records-btn-header" onclick={openRecordsModal}>{t.recordsButton}</button>
-		</div>
-		<div style="display: flex; align-items: center; gap: 12px;">
-			<span class="line-badge" style="background: {currentLine.color}">
-				{getLineName(currentLine)}
-			</span>
-		</div>
+<svelte:window onkeydown={handleWindowKeydown} />
 
-		<div class="stats-bar">
-			<div class="stat-box">{t.speed}: <strong>{wpm} WPM</strong></div>
-			<div class="stat-box">{t.accuracy}: <strong>{accuracy}%</strong></div>
-			<div class="stat-box">{t.time}: <strong>{elapsedTime}s</strong></div>
-			<button class="start-again-btn" onclick={resetGame}>
-				{t.startAgain}
-			</button>
-			{#if !showStartModal && !gameFinished}
-				<button class="pause-btn" onclick={togglePause}>
-					{isPaused ? t.resume : t.pause}
-				</button>
-			{/if}
-			<!-- <button class="select-start-btn" onclick={resetGame}>{t.changeStart}</button> -->
-			<a
-				href="https://github.com/Gorbekhan01"
-				target="_blank"
-				rel="noopener noreferrer"
-				class="github-btn"
-				aria-label="GitHub Profile"
-			>
-				<svg
-					height="24"
-					width="24"
-					viewBox="0 0 16 16"
-					version="1.1"
-					aria-hidden="true"
-					fill="currentColor"
-				>
-					<path
-						d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"
-					></path>
-				</svg>
-			</a>
-		</div>
-	</header>
+<div class="app-shell" dir="rtl">
+	<div class="outer-frame">
+		<!-- Top Floating Liquid Glass Toolbar (Functional Layer) -->
+		<header class="toolbar-wrap">
+			<div class="toolbar glass glass-text" data-refract use:refract>
+				<div class="brand-group">
+					<span class="brand-dot" aria-hidden="true"></span>
+					<h1 class="brand-title">{t.title}</h1>
+					<span class="line-pill" style="--line-color: {currentLine.color}">
+						<span class="line-pill-dot" aria-hidden="true"></span>
+						<span>{getLineName(currentLine)}</span>
+					</span>
+				</div>
 
-	<!-- Start / Language Selection Modal -->
+				<div class="metrics-strip" aria-label="آمار زنده">
+					<div class="metric-item">
+						<span class="metric-label">{t.speed}</span>
+						<span class="metric-value accent tnum">{wpm} <small>WPM</small></span>
+					</div>
+					<span class="metric-sep" aria-hidden="true"></span>
+					<div class="metric-item">
+						<span class="metric-label">{t.accuracy}</span>
+						<span class="metric-value tnum">{accuracy}%</span>
+					</div>
+					<span class="metric-sep" aria-hidden="true"></span>
+					<div class="metric-item">
+						<span class="metric-label">{t.time}</span>
+						<span class="metric-value tnum">{elapsedTime}s</span>
+					</div>
+				</div>
+
+				<div class="toolbar-actions">
+					<button
+						type="button"
+						class="glass-btn lg-pressable"
+						data-refract
+						use:refract
+						onclick={openRecordsModal}
+					>
+						{t.recordsButton}
+					</button>
+
+					{#if !showStartModal && !gameFinished}
+						<button
+							type="button"
+							class="glass-btn lg-pressable"
+							data-refract
+							use:refract
+							onclick={togglePause}
+						>
+							{isPaused ? t.resume : t.pause}
+						</button>
+					{/if}
+
+					<button
+						type="button"
+						class="glass-btn lg-pressable"
+						data-refract
+						use:refract
+						onclick={resetGame}
+					>
+						{t.startAgain}
+					</button>
+
+					<a
+						href="https://github.com/Gorbekhan01"
+						target="_blank"
+						rel="noopener noreferrer"
+						class="glass-icon-btn lg-pressable"
+						data-refract
+						use:refract
+						aria-label="GitHub Profile"
+					>
+						<svg height="18" width="18" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+							<path
+								d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"
+							></path>
+						</svg>
+					</a>
+				</div>
+			</div>
+		</header>
+
+		<!-- Main Content Workspace (Opaque Content Layer — No Glass on Typing Area) -->
+		<main class="main-workspace">
+			<!-- Typing Stage -->
+			<section class="typing-stage" aria-label="منطقه تایپ">
+				{#if !gameFinished && !showStartModal}
+					<div class="stage-card">
+						<div class="stage-meta">
+							<span class="stage-caption">{t.stationNameLabel}</span>
+							<div class="progress-meta">
+								<span class="progress-label">{t.progress}</span>
+								<span class="progress-pct tnum">{Math.round(progressPercent)}%</span>
+							</div>
+						</div>
+
+						<div class="progress-track" aria-hidden="true">
+							<div class="progress-fill" style="width: {progressPercent}%"></div>
+						</div>
+
+						<div
+							class="typing-prompt-surface"
+							dir={lang === 'en' ? 'ltr' : 'rtl'}
+							onclick={focusActiveInput}
+							role="presentation"
+						>
+							{#if lang === 'en'}
+								<div class="ghost-text-chars">
+									{#each targetStationName.split('') as char, idx (idx)}
+										<span class={getEnglishCharClass(char, idx)}>
+											{char === ' ' ? '\u00A0' : char}
+										</span>
+									{/each}
+								</div>
+								<input
+									bind:this={hiddenInputRef}
+									type="text"
+									value={typedText}
+									oninput={handleInput}
+									class="hidden-typing-input"
+									autocomplete="off"
+									autocapitalize="off"
+									spellcheck="false"
+									aria-label={t.stationNameLabel}
+								/>
+							{:else}
+								<div class="fa-typing-stack">
+									<div class="ghost-text-fa">{targetStationName}</div>
+									<input
+										bind:this={typingInputRef}
+										type="text"
+										value={typedText}
+										oninput={handleInput}
+										placeholder=""
+										class="typing-input-overlay"
+										class:error-input={isError}
+										autocomplete="off"
+										autocapitalize="off"
+										spellcheck="false"
+										aria-label={t.stationNameLabel}
+									/>
+								</div>
+							{/if}
+						</div>
+
+						<div class="stage-footer">
+							<span class="station-index tnum">
+								{currentIndex + 1} / {currentLine.stations.length}
+							</span>
+							<span class="hint-text">
+								{lang === 'fa' ? 'برای توقف کلید Esc را بزنید' : 'Type the station name'}
+							</span>
+						</div>
+					</div>
+				{:else if gameFinished}
+					<div class="stage-card finish-card" transition:fade={{ duration: 180 }}>
+						<div class="finish-badge">{t.congrats}</div>
+						<div class="finish-stats-grid">
+							<div class="finish-stat">
+								<span class="finish-stat-label">{t.speed}</span>
+								<span class="finish-stat-val accent tnum">{wpm} <small>WPM</small></span>
+							</div>
+							<div class="finish-stat">
+								<span class="finish-stat-label">{t.accuracy}</span>
+								<span class="finish-stat-val tnum">{accuracy}%</span>
+							</div>
+							<div class="finish-stat">
+								<span class="finish-stat-label">{t.time}</span>
+								<span class="finish-stat-val tnum">{elapsedTime}s</span>
+							</div>
+						</div>
+						<button
+							type="button"
+							onclick={resetGame}
+							class="glass-btn glass-btn-primary lg-pressable"
+							data-refract
+							use:refract
+						>
+							{t.restart}
+						</button>
+					</div>
+				{:else}
+					<div class="stage-card stage-idle">
+						<p class="idle-text">{t.subtitle}</p>
+					</div>
+				{/if}
+			</section>
+
+			<!-- Metro Map Viewport (Content Layer Card) -->
+			<section class="map-card" aria-label="نقشه مترو">
+				<div class="map-status-bar">
+					<span class="map-station-chip">
+						<span class="map-dot" aria-hidden="true"></span>
+						<span class="map-label">{t.currentStation}:</span>
+						<strong>{targetStationName}</strong>
+					</span>
+					<span class="map-progress tnum">{Math.round(progressPercent)}%</span>
+				</div>
+
+				<div class="map-canvas">
+					<svg viewBox="{viewBoxX} {viewBoxY} 120 120" class="metro-map">
+						{#each metroLines as line (line.id)}
+							<polyline
+								points={line.stations.map((s) => `${s.x},${s.y}`).join(' ')}
+								fill="none"
+								stroke={line.id === currentLine.id ? line.color : '#262932'}
+								stroke-width={line.id === currentLine.id ? '4.5' : '1.4'}
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								opacity={line.id === currentLine.id ? '0.95' : '0.35'}
+							/>
+						{/each}
+
+						{#each currentLine.stations as station, i (i)}
+							{#if Math.abs(i - currentIndex) <= 1}
+								<g class="station-group">
+									<circle
+										cx={station.x}
+										cy={station.y}
+										r={i === currentIndex ? 5.5 : 3.2}
+										fill={i === currentIndex
+											? '#A3E635'
+											: i < currentIndex
+												? currentLine.color
+												: '#525866'}
+										stroke={i === currentIndex ? '#0A0B0E' : '#12141A'}
+										stroke-width="1.5"
+									/>
+									<text
+										x={station.x + 6}
+										y={station.y + 2}
+										class="station-name"
+										class:active-name={i === currentIndex}
+										class:passed-name={i < currentIndex}
+									>
+										{getStationName(station)}
+									</text>
+								</g>
+							{/if}
+						{/each}
+
+						{#if !gameFinished && targetStation}
+							<circle
+								cx={targetStation.x}
+								cy={targetStation.y}
+								r="9.5"
+								fill="none"
+								stroke="#A3E635"
+								stroke-width="1.6"
+								class="pulse-ring"
+							/>
+						{/if}
+					</svg>
+				</div>
+			</section>
+		</main>
+	</div>
+
+	<!-- Start / Language & Route Selection Modal (Liquid Glass Panel) -->
 	{#if showStartModal}
-		<div class="modal-overlay" transition:fade>
-			<div class="modal-content">
-				<h2>{t.selectStartTitle}</h2>
-				<p>{t.selectStartDesc}</p>
+		<div class="modal-overlay" transition:fade={{ duration: 160 }}>
+			<div
+				class="modal-panel glass glass-text"
+				data-refract
+				use:refract
+				transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="start-modal-title"
+			>
+				<div class="modal-header">
+					<h2 id="start-modal-title">{t.selectStartTitle}</h2>
+					<p>{t.selectStartDesc}</p>
+				</div>
 
 				<div class="modal-form-group">
 					<span class="form-label">{t.selectLangLabel}</span>
-					<div class="lang-options-row">
+					<div class="segmented-glass" role="tablist" aria-label={t.selectLangLabel}>
 						<button
 							type="button"
-							class="lang-option-btn"
+							role="tab"
+							aria-selected={lang === 'fa'}
+							class="seg-btn lg-pressable"
 							class:selected={lang === 'fa'}
 							onclick={() => (lang = 'fa')}
 						>
@@ -381,7 +640,9 @@
 						</button>
 						<button
 							type="button"
-							class="lang-option-btn"
+							role="tab"
+							aria-selected={lang === 'en'}
+							class="seg-btn lg-pressable"
 							class:selected={lang === 'en'}
 							onclick={() => (lang = 'en')}
 						>
@@ -391,12 +652,12 @@
 				</div>
 
 				<div class="modal-form-group">
-					<label for="line-dropdown-trigger">{t.selectLineLabel}</label>
+					<label class="form-label" for="line-dropdown-trigger">{t.selectLineLabel}</label>
 					<div class="custom-dropdown">
 						<button
 							id="line-dropdown-trigger"
 							type="button"
-							class="dropdown-trigger"
+							class="dropdown-trigger glass-control lg-pressable"
 							onclick={() => {
 								isLineDropdownOpen = !isLineDropdownOpen;
 								isStationDropdownOpen = false;
@@ -406,11 +667,14 @@
 								<span class="color-indicator" style="background: {selectedStartLine.color}"></span>
 								{getLineName(selectedStartLine)}
 							</span>
-							<span class="chevron">▼</span>
+							<span class="chevron" class:open={isLineDropdownOpen}>▾</span>
 						</button>
 
 						{#if isLineDropdownOpen}
-							<div class="dropdown-menu" transition:fade={{ duration: 150 }}>
+							<div
+								class="dropdown-menu glass glass-text"
+								transition:fade={{ duration: 130 }}
+							>
 								{#each metroLines as line, i (line.id)}
 									<button
 										type="button"
@@ -423,7 +687,7 @@
 										}}
 									>
 										<span class="color-indicator" style="background: {line.color}"></span>
-										{getLineName(line)}
+										<span>{getLineName(line)}</span>
 									</button>
 								{/each}
 							</div>
@@ -432,23 +696,26 @@
 				</div>
 
 				<div class="modal-form-group">
-					<label for="station-dropdown-trigger">{t.selectStationLabel}</label>
+					<label class="form-label" for="station-dropdown-trigger">{t.selectStationLabel}</label>
 					<div class="custom-dropdown">
 						<button
 							id="station-dropdown-trigger"
 							type="button"
-							class="dropdown-trigger"
+							class="dropdown-trigger glass-control lg-pressable"
 							onclick={() => {
 								isStationDropdownOpen = !isStationDropdownOpen;
 								isLineDropdownOpen = false;
 							}}
 						>
 							<span class="trigger-text">{getStationName(selectedStartStation)}</span>
-							<span class="chevron">▼</span>
+							<span class="chevron" class:open={isStationDropdownOpen}>▾</span>
 						</button>
 
 						{#if isStationDropdownOpen}
-							<div class="dropdown-menu scrollable" transition:fade={{ duration: 150 }}>
+							<div
+								class="dropdown-menu scrollable glass glass-text"
+								transition:fade={{ duration: 130 }}
+							>
 								{#each selectedStartLine.stations as station, i (i)}
 									<button
 										type="button"
@@ -467,465 +734,907 @@
 					</div>
 				</div>
 
-				<button class="modal-start-btn" onclick={startJourney}>{t.startBtn}</button>
+				<button
+					type="button"
+					class="glass-btn glass-btn-primary modal-cta lg-pressable"
+					data-refract
+					use:refract
+					onclick={startJourney}
+				>
+					{t.startBtn}
+				</button>
 			</div>
 		</div>
 	{/if}
 
 	<!-- Records Modal -->
 	{#if showRecordsModal}
-		<div class="modal-overlay" transition:fade>
-			<div class="modal-content records-modal">
-				<h2>📊 سوابق تایپ / Typing Records</h2>
+		<div class="modal-overlay" transition:fade={{ duration: 160 }}>
+			<div
+				class="modal-panel records-modal glass glass-text"
+				data-refract
+				use:refract
+				transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="records-modal-title"
+			>
+				<div class="modal-header">
+					<h2 id="records-modal-title">{t.recordsTitle}</h2>
+				</div>
+
 				{#if storedRecords.length === 0}
-					<p>هنوز سوابقی ثبت نشده است. مسیر را به پایان برسانید تا رکورد شما ثبت شود!</p>
+					<p class="empty-records">{t.noRecords}</p>
 				{:else}
 					<div class="records-list">
 						{#each storedRecords as rec (rec.date + rec.wpm)}
-							<div class="record-card">
+							<div class="record-row">
 								<div class="rec-header">
-									<span class="rec-line"><strong>{rec.lineName}</strong></span>
+									<strong class="rec-line">{rec.lineName}</strong>
 									<span class="rec-lang">{rec.lang}</span>
 								</div>
-								<div class="rec-stats">
-									<span>سرعت: <strong>{rec.wpm} WPM</strong></span>
-									<span>دقت: <strong>{rec.accuracy}%</strong></span>
-									<span>زمان: <strong>{rec.time}s</strong></span>
+								<div class="rec-stats tnum">
+									<span>{t.speed}: <strong class="accent">{rec.wpm} WPM</strong></span>
+									<span>{t.accuracy}: <strong>{rec.accuracy}%</strong></span>
+									<span>{t.time}: <strong>{rec.time}s</strong></span>
 								</div>
 								<div class="rec-date">{new Date(rec.date).toLocaleString()}</div>
 							</div>
 						{/each}
 					</div>
 				{/if}
-				<button class="modal-start-btn" onclick={() => (showRecordsModal = false)}
-					>بستن / Close</button
-				>
-				<button class="continue-same-btn" onclick={backToMainFromRecords}
-					>بازگشت به منوی اصلی / Back to Main</button
-				>
+
+				<div class="modal-actions-stack">
+					<button
+						type="button"
+						class="glass-btn glass-btn-primary modal-cta lg-pressable"
+						data-refract
+						use:refract
+						onclick={() => (showRecordsModal = false)}
+					>
+						{t.close}
+					</button>
+					<button
+						type="button"
+						class="glass-btn modal-cta lg-pressable"
+						data-refract
+						use:refract
+						onclick={backToMainFromRecords}
+					>
+						{t.backToMain}
+					</button>
+				</div>
 			</div>
 		</div>
 	{/if}
 
 	<!-- Line Collision / Interchange Modal -->
 	{#if showCollisionModal}
-		<div class="modal-overlay" transition:fade>
-			<div class="modal-content collision-modal">
-				<h2>{t.collisionTitle}</h2>
-				<p>{t.collisionReached} <strong>{pendingStationName}</strong>!</p>
-				<p class="collision-desc">{t.collisionDesc}</p>
-
-				<div class="collision-options">
-					{#each interchangeOptions as optLine (optLine.id)}
-						<button
-							class="collision-line-btn"
-							style="border-color: {optLine.color}; color: #fff;"
-							onclick={() => selectInterchangeLine(optLine)}
-						>
-							{t.continueWith}
-							{getLineName(optLine)}
-						</button>
-					{/each}
+		<div class="modal-overlay" transition:fade={{ duration: 160 }}>
+			<div
+				class="modal-panel glass glass-text"
+				data-refract
+				use:refract
+				transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
+				role="dialog"
+				aria-modal="true"
+			>
+				<div class="modal-header">
+					<h2>{t.collisionTitle}</h2>
+					<p>{t.collisionReached} <strong>{pendingStationName}</strong></p>
+					<p class="sub-desc">{t.collisionDesc}</p>
 				</div>
 
-				<button class="continue-same-btn" onclick={continueSameLine}>{t.continueSame}</button>
+				<div class="modal-actions-stack">
+					{#each interchangeOptions as optLine (optLine.id)}
+						<button
+							type="button"
+							class="glass-btn modal-cta lg-pressable"
+							style="--opt-color: {optLine.color}"
+							data-refract
+							use:refract
+							onclick={() => selectInterchangeLine(optLine)}
+						>
+							<span class="color-indicator" style="background: {optLine.color}"></span>
+							<span>{t.continueWith} {getLineName(optLine)}</span>
+						</button>
+					{/each}
+
+					<button
+						type="button"
+						class="glass-btn glass-btn-primary modal-cta lg-pressable"
+						data-refract
+						use:refract
+						onclick={continueSameLine}
+					>
+						{t.continueSame}
+					</button>
+				</div>
 			</div>
 		</div>
 	{/if}
 
 	<!-- Line End / Course End Modal -->
 	{#if showLineEndModal}
-		<div class="modal-overlay" transition:fade>
-			<div class="modal-content">
-				<h2>{t.lineEndTitle}</h2>
-				<p>{t.lineEndDesc}</p>
+		<div class="modal-overlay" transition:fade={{ duration: 160 }}>
+			<div
+				class="modal-panel glass glass-text"
+				data-refract
+				use:refract
+				transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
+				role="dialog"
+				aria-modal="true"
+			>
+				<div class="modal-header">
+					<h2>{t.lineEndTitle}</h2>
+					<p>{t.lineEndDesc}</p>
+				</div>
 
-				<div class="collision-options">
+				<div class="modal-actions-stack">
 					<button
-						class="collision-line-btn"
-						style="border-color: #0072F5; color: #fff;"
+						type="button"
+						class="glass-btn modal-cta lg-pressable"
+						data-refract
+						use:refract
 						onclick={reverseDirectionAndContinue}
 					>
 						{t.reverseDir}
 					</button>
+					<button
+						type="button"
+						class="glass-btn glass-btn-primary modal-cta lg-pressable"
+						data-refract
+						use:refract
+						onclick={finishCourse}
+					>
+						{t.finish}
+					</button>
 				</div>
-
-				<button class="continue-same-btn" onclick={finishCourse}>{t.finish}</button>
 			</div>
 		</div>
 	{/if}
 
 	<!-- Pause Overlay -->
 	{#if isPaused}
-		<div class="modal-overlay" transition:fade>
-			<div class="modal-content pause-modal">
-				<h2>{t.pausedTitle}</h2>
-				<p>{t.pausedDesc}</p>
-				<button class="modal-start-btn" onclick={togglePause}>{t.resume}</button>
+		<div class="modal-overlay" transition:fade={{ duration: 160 }}>
+			<div
+				class="modal-panel pause-modal glass glass-text"
+				data-refract
+				use:refract
+				transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
+				role="dialog"
+				aria-modal="true"
+			>
+				<div class="modal-header">
+					<h2>{t.pausedTitle}</h2>
+					<p>{t.pausedDesc}</p>
+				</div>
+				<button
+					type="button"
+					class="glass-btn glass-btn-primary modal-cta lg-pressable"
+					data-refract
+					use:refract
+					onclick={togglePause}
+				>
+					{t.resume}
+				</button>
 			</div>
 		</div>
 	{/if}
-
-	<div class="main-workspace">
-		<!-- Typing Section -->
-		<div class="typing-section">
-			{#if !gameFinished && !showStartModal}
-				<div class="ghost-prompt-box">
-					<div class="ghost-label">{t.stationNameLabel}</div>
-					<div class="ghost-text-wrapper">
-						{#if lang === 'en'}
-							<div class="ghost-text-chars">
-								{#each targetStationName.split('') as char, idx (idx)}
-									<span class={getEnglishCharClass(char, idx)}>
-										{char}
-									</span>
-								{/each}
-							</div>
-							<input
-								bind:this={hiddenInputRef}
-								type="text"
-								value={typedText}
-								oninput={handleInput}
-								class="hidden-typing-input"
-								autocomplete="off"
-							/>
-						{:else}
-							<div class="ghost-text">{targetStationName}</div>
-							<input
-								bind:this={typingInputRef}
-								type="text"
-								value={typedText}
-								oninput={handleInput}
-								placeholder=""
-								class="typing-input-overlay"
-								class:error-input={isError}
-								autocomplete="off"
-							/>
-						{/if}
-					</div>
-				</div>
-			{:else if gameFinished}
-				<div class="finish-screen" transition:fade>
-					<h2>{t.congrats}</h2>
-					<p>
-						{t.speed}: <strong>{wpm} WPM</strong> | {t.accuracy}: <strong>{accuracy}%</strong> | {t.time}:
-						<strong>{elapsedTime}s</strong>
-					</p>
-					<button onclick={resetGame} class="restart-btn">{t.restart}</button>
-				</div>
-			{/if}
-		</div>
-
-		<!-- 2X Zoomed Map Viewport -->
-		<div class="map-wrapper">
-			<div class="map-status-bar">
-				<span>{t.currentStation} <strong>{targetStationName}</strong></span>
-				<span>{t.progress} {Math.round(progressPercent)}%</span>
-			</div>
-
-			<svg viewBox="{viewBoxX} {viewBoxY} 120 120" class="metro-map">
-				{#each metroLines as line (line.id)}
-					<polyline
-						points={line.stations.map((s) => `${s.x},${s.y}`).join(' ')}
-						fill="none"
-						stroke={line.id === currentLine.id ? line.color : '#222222'}
-						stroke-width={line.id === currentLine.id ? '5' : '1.5'}
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						opacity={line.id === currentLine.id ? '0.95' : '0.2'}
-					/>
-				{/each}
-
-				{#each currentLine.stations as station, i (i)}
-					{#if Math.abs(i - currentIndex) <= 1}
-						<g class="station-group">
-							<circle
-								cx={station.x}
-								cy={station.y}
-								r={i === currentIndex ? 6 : 3.5}
-								fill={i === currentIndex
-									? '#ffffff'
-									: i < currentIndex
-										? currentLine.color
-										: '#666666'}
-								stroke={i === currentIndex ? currentLine.color : '#121212'}
-								stroke-width="1.5"
-							/>
-							<text
-								x={station.x + 6}
-								y={station.y + 2}
-								class="station-name"
-								class:active-name={i === currentIndex}
-								class:passed-name={i < currentIndex}
-							>
-								{getStationName(station)}
-							</text>
-						</g>
-					{/if}
-				{/each}
-
-				{#if !gameFinished}
-					<circle
-						cx={targetStation.x}
-						cy={targetStation.y}
-						r="10"
-						fill="none"
-						stroke="#ffffff"
-						stroke-width="2"
-						class="pulse-ring"
-					/>
-				{/if}
-			</svg>
-		</div>
-	</div>
 </div>
 
 <style>
-	@import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css');
-
-	:global(html, body) {
-		margin: 0;
-		padding: 0;
-		width: 100%;
-		min-height: 100%;
-		background-color: #0f0f0f;
-		color: #ffffff;
-		font-family: 'Vazirmatn', sans-serif;
-	}
-
 	* {
 		box-sizing: border-box;
 	}
 
-	.game-container {
-		width: 100%;
+	.app-shell {
 		min-height: 100vh;
-		margin: 0;
-		padding: 16px 24px;
-		background: #0f0f0f;
-		color: #ffffff;
+		padding: 20px;
 		display: flex;
 		flex-direction: column;
 		direction: rtl;
 		text-align: right;
+		font-family: var(--font);
 	}
 
-	@media (max-width: 600px) {
-		.game-container {
-			padding: 12px 12px;
-		}
-	}
-
-	/* Compact Header */
-	.compact-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		background: #181818;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
-		padding: 10px 20px;
-		border-radius: 8px;
-		margin-bottom: 16px;
-		flex-wrap: wrap;
-		gap: 12px;
-	}
-
-	@media (max-width: 768px) {
-		.compact-header {
-			padding: 10px 14px;
-			gap: 10px;
-		}
-	}
-
-	.header-title-wrapper {
+	/* Metallic / lit outer frame border */
+	.outer-frame {
+		flex: 1;
+		width: 100%;
+		max-width: 1180px;
+		margin: 0 auto;
+		padding: 18px 22px 24px;
+		border-radius: 28px;
+		background: linear-gradient(180deg, rgba(18, 20, 26, 0.92) 0%, rgba(11, 12, 15, 0.96) 100%);
+		border: 1px solid var(--frame-border);
+		box-shadow: var(--frame-shadow);
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 20px;
+		position: relative;
 	}
 
-	h1 {
-		font-size: 1.4rem;
-		font-weight: 600;
-		margin: 0;
-		color: #ffffff;
-		letter-spacing: -0.5px;
+	.outer-frame::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		padding: 1px;
+		pointer-events: none;
+		background: linear-gradient(
+			145deg,
+			rgba(255, 255, 255, 0.22) 0%,
+			rgba(255, 255, 255, 0.04) 38%,
+			rgba(163, 230, 53, 0.14) 100%
+		);
+		-webkit-mask:
+			linear-gradient(#000 0 0) content-box,
+			linear-gradient(#000 0 0);
+		-webkit-mask-composite: xor;
+		mask:
+			linear-gradient(#000 0 0) content-box exclude,
+			linear-gradient(#000 0 0);
+		mask-composite: exclude;
 	}
 
-	.records-btn-header {
-		background: transparent;
-		border: none;
-		color: #888888;
-		font-family: inherit;
-		font-size: 0.78rem;
-		cursor: pointer;
-		text-align: right;
-		padding: 0;
-		transition: color 0.2s;
-	}
-	.records-btn-header:hover {
-		color: #ffffff;
+	/* Toolbar (Liquid Glass) */
+	.toolbar-wrap {
+		position: sticky;
+		top: 14px;
+		z-index: 40;
 	}
 
-	.line-badge {
-		font-size: 0.8rem;
-		padding: 4px 10px;
-		border-radius: 4px;
-		color: #fff;
-		font-weight: 500;
-	}
-
-	.stats-bar {
+	.toolbar {
 		display: flex;
-		gap: 10px;
 		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 14px;
+		padding: 10px 14px;
+		border-radius: var(--r-panel);
+	}
+
+	.brand-group {
+		display: flex;
+		align-items: center;
+		gap: 10px;
 		flex-wrap: wrap;
 	}
 
-	@media (max-width: 768px) {
-		.stats-bar {
-			gap: 8px;
-		}
+	.brand-dot {
+		width: 10px;
+		height: 10px;
+		border-radius: var(--r-pill);
+		background: var(--tint);
+		box-shadow: 0 0 12px var(--tint-glow);
 	}
 
-	.stat-box {
-		background: #121212;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
-		padding: 6px 12px;
-		border-radius: 6px;
-		font-size: 0.85rem;
-		color: #888888;
+	.brand-title {
+		margin: 0;
+		font-size: var(--t-title-3);
+		font-weight: 700;
+		color: var(--label);
+		letter-spacing: 0;
 	}
 
-	.stat-box strong {
-		color: #ffffff;
-		font-weight: 500;
-	}
-
-	.pause-btn,
-	.select-start-btn,
-	.start-again-btn,
-	.github-btn {
-		background: #222222;
-		color: #ffffff;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
-		padding: 6px 14px;
-		border-radius: 6px;
-		cursor: pointer;
-		font-family: inherit;
-		font-size: 0.85rem;
-		font-weight: 500;
-		border: none;
-		text-decoration: none;
+	.line-pill {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		transition: background 0.2s;
-	}
-	.pause-btn:hover,
-	.select-start-btn:hover,
-	.start-again-btn:hover,
-	.github-btn:hover {
-		background: #333333;
-		color: #ffffff;
-	}
-
-	.start-again-btn {
-		color : #333333;
-		background: #ffffff;
+		padding: 4px 10px;
+		border-radius: var(--r-pill);
+		background: rgba(255, 255, 255, 0.06);
+		border: 0.5px solid var(--separator);
+		font-size: var(--t-caption-1);
+		font-weight: 600;
+		color: var(--label);
 	}
 
-	/* Language Options Row */
-	.lang-options-row {
+	.line-pill-dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--line-color);
+	}
+
+	.metrics-strip {
 		display: flex;
-		gap: 10px;
+		align-items: center;
+		gap: 14px;
+		padding: 6px 14px;
+		border-radius: var(--r-pill);
+		background: rgba(10, 11, 14, 0.55);
+		border: 0.5px solid var(--separator);
 	}
-	.lang-option-btn {
-		flex: 1;
-		padding: 10px;
-		background: #121212;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
-		color: #888;
-		border: none;
-		border-radius: 6px;
+
+	.metric-item {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+	}
+
+	.metric-label {
+		font-size: var(--t-caption-1);
+		color: var(--label-2);
+	}
+
+	.metric-value {
+		font-size: var(--t-subhead);
+		font-weight: 700;
+		color: var(--label);
+	}
+
+	.metric-value small {
+		font-size: 11px;
+		font-weight: 600;
+		opacity: 0.75;
+	}
+
+	.accent {
+		color: var(--tint);
+	}
+
+	.metric-sep {
+		width: 1px;
+		height: 16px;
+		background: var(--separator);
+	}
+
+	.toolbar-actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+
+	/* Liquid Glass Buttons */
+	.glass-btn {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 38px;
+		padding: 8px 15px;
+		border-radius: var(--r-ctrl);
+		border: 0;
+		font-family: var(--font);
+		font-size: var(--t-footnote);
+		font-weight: 600;
+		color: var(--label);
 		cursor: pointer;
-		font-family: inherit;
-		font-size: 0.9rem;
+		background: rgba(255, 255, 255, 0.08);
+		box-shadow:
+			inset 0 0.5px 0 rgba(255, 255, 255, 0.28),
+			inset 0 0 0 0.5px rgba(255, 255, 255, 0.1),
+			0 4px 12px rgba(0, 0, 0, 0.28);
+		-webkit-backdrop-filter: blur(18px) saturate(160%);
+		backdrop-filter: blur(18px) saturate(160%);
+		transition:
+			background var(--dur-fast) var(--ease-out),
+			transform var(--dur-fast) var(--ease-out),
+			box-shadow var(--dur-fast) var(--ease-out);
+	}
+
+	.glass-btn:hover {
+		background: rgba(255, 255, 255, 0.13);
+	}
+
+	.glass-btn-primary {
+		background: var(--tint);
+		color: var(--on-tint);
+		box-shadow:
+			inset 0 0.5px 0 rgba(255, 255, 255, 0.55),
+			0 8px 24px var(--tint-glow);
+	}
+
+	.glass-btn-primary:hover {
+		background: var(--tint-hover);
+	}
+
+	.glass-icon-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 38px;
+		height: 38px;
+		border-radius: var(--r-ctrl);
+		color: var(--label-2);
+		background: rgba(255, 255, 255, 0.07);
+		box-shadow:
+			inset 0 0.5px 0 rgba(255, 255, 255, 0.24),
+			inset 0 0 0 0.5px rgba(255, 255, 255, 0.09);
+		transition:
+			color var(--dur-fast) var(--ease-out),
+			background var(--dur-fast) var(--ease-out),
+			transform var(--dur-fast) var(--ease-out);
+	}
+
+	.glass-icon-btn:hover {
+		color: var(--label);
+		background: rgba(255, 255, 255, 0.13);
+	}
+
+	.lg-pressable:active {
+		transform: scale(0.96);
+	}
+
+	/* Main Workspace (Opaque Content Layer) */
+	.main-workspace {
+		flex: 1;
+		display: grid;
+		grid-template-columns: 1.25fr 0.95fr;
+		gap: 18px;
+		align-items: stretch;
+	}
+
+	.typing-stage,
+	.map-card {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.stage-card,
+	.map-card {
+		background: var(--surface);
+		border: 1px solid var(--frame-border);
+		border-radius: var(--r-panel);
+		box-shadow: var(--card-shadow);
+		padding: 24px;
+		height: 100%;
+	}
+
+	.stage-card {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 20px;
+	}
+
+	.stage-idle {
+		justify-content: center;
+		align-items: center;
+		min-height: 280px;
+	}
+
+	.idle-text {
+		color: var(--label-2);
+		font-size: var(--t-headline);
+		margin: 0;
+	}
+
+	.stage-meta {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+
+	.stage-caption {
+		font-size: var(--t-subhead);
+		font-weight: 600;
+		color: var(--label-2);
+	}
+
+	.progress-meta {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: var(--t-footnote);
+	}
+
+	.progress-label {
+		color: var(--label-3);
+	}
+
+	.progress-pct {
+		font-weight: 700;
+		color: var(--tint);
+	}
+
+	.progress-track {
+		width: 100%;
+		height: 6px;
+		border-radius: var(--r-pill);
+		background: rgba(255, 255, 255, 0.07);
+		overflow: hidden;
+	}
+
+	.progress-fill {
+		height: 100%;
+		border-radius: inherit;
+		background: linear-gradient(90deg, #84cc16 0%, var(--tint) 100%);
+		box-shadow: 0 0 12px var(--tint-glow);
+		transition: width var(--dur-normal) var(--ease-out);
+	}
+
+	/* Opaque Typing Area — strictly NO glass/blur/refraction */
+	.typing-prompt-surface {
+		flex: 1;
+		min-height: 170px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 28px 24px;
+		border-radius: var(--r-card);
+		background: var(--ground);
+		border: 1px solid rgba(255, 255, 255, 0.06);
+		cursor: text;
+		position: relative;
+	}
+
+	.fa-typing-stack {
+		position: relative;
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 64px;
+	}
+
+	.ghost-text-fa {
+		font-family: var(--font);
+		font-size: clamp(28px, 3.6vw, 42px);
+		font-weight: 600;
+		line-height: 1.5;
+		color: rgba(244, 245, 247, 0.24);
+		user-select: none;
+		text-align: center;
+		width: 100%;
+	}
+
+	.typing-input-overlay {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		border: 0;
+		outline: none;
+		background: transparent;
+		color: var(--tint);
+		caret-color: var(--tint);
+		font-family: var(--font);
+		font-size: clamp(28px, 3.6vw, 42px);
+		font-weight: 600;
+		line-height: 1.5;
+		text-align: center;
+	}
+
+	.typing-input-overlay.error-input {
+		color: var(--sys-red);
+	}
+
+	.ghost-text-chars {
+		font-family: var(--font-mono);
+		font-size: clamp(24px, 3vw, 36px);
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		line-height: 1.4;
+		user-select: none;
+	}
+
+	.char-untyped {
+		color: rgba(244, 245, 247, 0.26);
+	}
+
+	.char-correct {
+		color: var(--tint);
+	}
+
+	.char-error {
+		color: var(--sys-red);
+		background: var(--sys-red-soft);
+		border-radius: 4px;
+	}
+
+	.hidden-typing-input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+		width: 1px;
+		height: 1px;
+	}
+
+	.stage-footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		font-size: var(--t-caption-1);
+		color: var(--label-3);
+	}
+
+	.station-index {
+		font-weight: 600;
+		color: var(--label-2);
+	}
+
+	/* Finish Card */
+	.finish-card {
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+	}
+
+	.finish-badge {
+		padding: 6px 16px;
+		border-radius: var(--r-pill);
+		background: var(--tint-soft);
+		color: var(--tint);
+		font-size: var(--t-headline);
+		font-weight: 700;
+	}
+
+	.finish-stats-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(96px, 1fr));
+		gap: 12px;
+		width: 100%;
+	}
+
+	.finish-stat {
+		padding: 16px 12px;
+		border-radius: var(--r-card);
+		background: var(--surface-2);
+		border: 0.5px solid var(--separator);
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	.finish-stat-label {
+		font-size: var(--t-caption-1);
+		color: var(--label-2);
+	}
+
+	.finish-stat-val {
+		font-size: var(--t-title-2);
+		font-weight: 700;
+		color: var(--label);
+	}
+
+	/* Map Card */
+	.map-card {
+		gap: 14px;
+	}
+
+	.map-status-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		font-size: var(--t-subhead);
+	}
+
+	.map-station-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--label);
+	}
+
+	.map-dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--tint);
+	}
+
+	.map-label {
+		color: var(--label-2);
+	}
+
+	.map-progress {
+		font-weight: 700;
+		color: var(--tint);
+	}
+
+	.map-canvas {
+		flex: 1;
+		min-height: 260px;
+		border-radius: var(--r-card);
+		background: var(--ground);
+		border: 1px solid rgba(255, 255, 255, 0.06);
+		overflow: hidden;
+	}
+
+	.metro-map {
+		width: 100%;
+		height: 100%;
+		min-height: 260px;
+		display: block;
+	}
+
+	.station-name {
+		font-family: var(--font);
+		font-size: 4.4px;
+		fill: #8f96a3;
 		font-weight: 500;
-		transition: all 0.2s;
 	}
-	.lang-option-btn:hover {
-		background: #222;
-		color: #fff;
+
+	.station-name.active-name {
+		fill: #f4f5f7;
+		font-weight: 700;
+		font-size: 5.2px;
 	}
-	.lang-option-btn.selected {
-		background: rgba(0, 114, 245, 0.2);
-		box-shadow: 0 0 0 1px #0072f5;
-		color: #fff;
+
+	.station-name.passed-name {
+		fill: #59606e;
+	}
+
+	.pulse-ring {
+		transform-origin: center;
+		animation: pulse 2s var(--ease-out) infinite;
+	}
+
+	@keyframes pulse {
+		0% {
+			opacity: 0.9;
+			stroke-width: 1.8;
+		}
+		70% {
+			opacity: 0.15;
+			stroke-width: 0.6;
+		}
+		100% {
+			opacity: 0.9;
+			stroke-width: 1.8;
+		}
+	}
+
+	/* Modals (Liquid Glass Panels) */
+	.modal-overlay {
+		position: fixed;
+		inset: 0;
+		z-index: 80;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 20px;
+		background: rgba(5, 6, 8, 0.72);
+		-webkit-backdrop-filter: blur(8px);
+		backdrop-filter: blur(8px);
+	}
+
+	.modal-panel {
+		width: 100%;
+		max-width: 460px;
+		padding: 26px;
+		border-radius: var(--r-panel);
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+	}
+
+	.records-modal {
+		max-width: 540px;
+	}
+
+	.modal-header h2 {
+		margin: 0 0 6px;
+		font-size: var(--t-title-2);
+		font-weight: 700;
+		color: var(--label);
+	}
+
+	.modal-header p {
+		margin: 0;
+		font-size: var(--t-subhead);
+		color: var(--label-2);
+	}
+
+	.sub-desc {
+		margin-top: 6px !important;
+		color: var(--label-3) !important;
+	}
+
+	.modal-form-group {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
 	}
 
 	.form-label {
-		display: block;
-		margin-bottom: 8px;
-		color: #888888;
-		font-size: 0.9rem;
+		font-size: var(--t-footnote);
+		font-weight: 600;
+		color: var(--label-2);
 	}
 
-	/* Custom Cool Dropdown UI */
+	.segmented-glass {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 6px;
+		padding: 4px;
+		border-radius: var(--r-ctrl);
+		background: rgba(10, 11, 14, 0.55);
+		border: 0.5px solid var(--separator);
+	}
+
+	.seg-btn {
+		min-height: 40px;
+		border: 0;
+		border-radius: calc(var(--r-ctrl) - 2px);
+		background: transparent;
+		color: var(--label-2);
+		font-family: var(--font);
+		font-size: var(--t-footnote);
+		font-weight: 600;
+		cursor: pointer;
+		transition:
+			background var(--dur-fast) var(--ease-out),
+			color var(--dur-fast) var(--ease-out),
+			transform var(--dur-fast) var(--ease-out);
+	}
+
+	.seg-btn.selected {
+		background: var(--tint);
+		color: var(--on-tint);
+		box-shadow: 0 4px 12px var(--tint-glow);
+	}
+
 	.custom-dropdown {
 		position: relative;
-		width: 100%;
 	}
 
 	.dropdown-trigger {
 		width: 100%;
-		padding: 12px 16px;
-		background: #121212;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
-		color: #ffffff;
-		border-radius: 6px;
-		font-family: inherit;
-		font-size: 1rem;
-		border: none;
+		min-height: 44px;
+		padding: 10px 14px;
+		border-radius: var(--r-ctrl);
+		border: 0.5px solid var(--separator);
+		background: rgba(10, 11, 14, 0.55);
+		color: var(--label);
+		font-family: var(--font);
+		font-size: var(--t-subhead);
+		font-weight: 500;
 		display: flex;
-		justify-content: space-between;
 		align-items: center;
+		justify-content: space-between;
 		cursor: pointer;
-		transition: box-shadow 0.2s;
+		transition: border-color var(--dur-fast) var(--ease-out);
 	}
+
 	.dropdown-trigger:hover {
-		box-shadow: 0 0 0 1px #0072f5;
+		border-color: rgba(255, 255, 255, 0.22);
 	}
 
 	.trigger-text {
-		display: flex;
+		display: inline-flex;
 		align-items: center;
-		gap: 10px;
+		gap: 8px;
 	}
 
 	.color-indicator {
 		width: 10px;
 		height: 10px;
 		border-radius: 50%;
-		display: inline-block;
+		flex: none;
 	}
 
 	.chevron {
-		font-size: 0.75rem;
-		color: #888;
+		font-size: 12px;
+		color: var(--label-2);
+		transition: transform var(--dur-fast) var(--ease-out);
+	}
+
+	.chevron.open {
+		transform: rotate(180deg);
 	}
 
 	.dropdown-menu {
 		position: absolute;
-		top: calc(100% + 4px);
+		top: calc(100% + 6px);
+		left: 0;
 		right: 0;
-		width: 100%;
-		background: #161616;
-		box-shadow:
-			0 0 0 1px rgba(255, 255, 255, 0.15),
-			0 10px 25px rgba(0, 0, 0, 0.7);
-		border-radius: 8px;
-		z-index: 10;
-		overflow: hidden;
+		z-index: 30;
+		border-radius: var(--r-row);
+		padding: 6px;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
 	}
 
 	.dropdown-menu.scrollable {
@@ -935,393 +1644,115 @@
 
 	.dropdown-item {
 		width: 100%;
-		padding: 10px 16px;
+		min-height: 38px;
+		padding: 8px 12px;
+		border: 0;
+		border-radius: 8px;
 		background: transparent;
-		border: none;
-		color: #ccc;
+		color: var(--label);
+		font-family: var(--font);
+		font-size: var(--t-footnote);
 		text-align: right;
-		font-family: inherit;
-		font-size: 0.95rem;
+		display: flex;
+		align-items: center;
+		gap: 8px;
 		cursor: pointer;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		transition:
-			background 0.15s,
-			color 0.15s;
+		transition: background var(--dur-fast) var(--ease-out);
 	}
+
 	.dropdown-item:hover {
-		background: #222;
-		color: #fff;
+		background: rgba(255, 255, 255, 0.08);
 	}
+
 	.dropdown-item.selected {
-		background: rgba(0, 114, 245, 0.2);
-		color: #fff;
-		font-weight: 500;
+		background: var(--tint-soft);
+		color: var(--tint);
+		font-weight: 600;
 	}
 
-	/* Workspace */
-	.main-workspace {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 20px;
-		align-items: center;
-		flex-grow: 1;
-	}
-
-	@media (max-width: 900px) {
-		.main-workspace {
-			grid-template-columns: 1fr;
-			gap: 16px;
-		}
-	}
-
-	/* Modals */
-	.modal-overlay {
-		position: fixed;
-		top: 0;
-		left: 0;
+	.modal-cta {
 		width: 100%;
-		height: 100%;
-		background: rgba(0, 0, 0, 0.85);
+		min-height: 44px;
+		font-size: var(--t-subhead);
+	}
+
+	.modal-actions-stack {
 		display: flex;
-		justify-content: center;
-		align-items: center;
-		z-index: 1000;
-		backdrop-filter: blur(4px);
-	}
-
-	.modal-content {
-		background: #181818;
-		box-shadow:
-			0 0 0 1px rgba(255, 255, 255, 0.12),
-			0 24px 32px -8px rgba(0, 0, 0, 0.6);
-		padding: 32px;
-		border-radius: 12px;
-		width: 440px;
-		max-width: 90%;
-		text-align: center;
-	}
-
-	@media (max-width: 480px) {
-		.modal-content {
-			padding: 20px;
-			max-width: 95%;
-		}
-	}
-
-	.records-modal {
-		width: 500px;
-		max-width: 95%;
-		max-height: 80vh;
-		overflow-y: auto;
+		flex-direction: column;
+		gap: 10px;
 	}
 
 	.records-list {
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-		max-height: 300px;
+		max-height: 280px;
 		overflow-y: auto;
-		margin-bottom: 20px;
-		text-align: right;
 	}
 
-	.record-card {
-		background: #121212;
-		padding: 12px;
-		border-radius: 8px;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+	.record-row {
+		padding: 12px 14px;
+		border-radius: var(--r-row);
+		background: rgba(10, 11, 14, 0.55);
+		border: 0.5px solid var(--separator);
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
 	}
 
 	.rec-header {
 		display: flex;
+		align-items: center;
 		justify-content: space-between;
-		font-size: 0.85rem;
-		margin-bottom: 6px;
-		color: #aaaaaa;
+		gap: 8px;
+		font-size: var(--t-footnote);
+	}
+
+	.rec-lang {
+		color: var(--label-2);
+		font-size: var(--t-caption-1);
 	}
 
 	.rec-stats {
 		display: flex;
-		gap: 15px;
-		font-size: 0.9rem;
-		margin-bottom: 6px;
-		color: #ffffff;
+		gap: 16px;
+		font-size: var(--t-footnote);
+		color: var(--label-2);
 	}
 
 	.rec-date {
-		font-size: 0.75rem;
-		color: #666666;
+		font-size: var(--t-caption-2);
+		color: var(--label-3);
 	}
 
-	.modal-content h2 {
-		margin-bottom: 12px;
-		color: #ffffff;
-		font-size: 1.4rem;
-		font-weight: 600;
+	.empty-records {
+		margin: 0;
+		color: var(--label-2);
+		font-size: var(--t-subhead);
 	}
 
-	.modal-content p {
-		color: #888888;
-		margin-bottom: 24px;
-		font-size: 0.95rem;
-	}
-
-	.modal-form-group {
-		text-align: right;
-		margin-bottom: 20px;
-	}
-
-	.modal-form-group label {
-		display: block;
-		margin-bottom: 8px;
-		color: #888888;
-		font-size: 0.9rem;
-	}
-
-	.modal-start-btn,
-	.continue-same-btn {
-		width: 100%;
-		margin-top: 16px;
-		padding: 12px;
-		background: #ffffff;
-		color: #000000;
-		border: none;
-		border-radius: 6px;
-		font-size: 1rem;
-		font-weight: 500;
-		cursor: pointer;
-		font-family: inherit;
-		transition: background 0.2s;
-	}
-	.modal-start-btn:hover,
-	.continue-same-btn:hover {
-		background: #e0e0e0;
-	}
-
-	.collision-options {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		margin-bottom: 16px;
-	}
-
-	.collision-line-btn {
-		padding: 12px;
-		background: #121212;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
-		border-radius: 6px;
-		cursor: pointer;
-		font-family: inherit;
-		font-size: 1rem;
-		font-weight: 500;
-		border: none;
-		transition: background 0.2s;
-	}
-	.collision-line-btn:hover {
-		background: #222222;
-	}
-
-	.continue-same-btn {
-		background: #222222;
-		color: #ffffff;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
-	}
-
-	/* Typing Section */
-	.typing-section {
-		width: 100%;
-	}
-
-	.ghost-prompt-box {
-		background: #161616;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
-		padding: clamp(20px, 4vw, 35px) 16px;
-		border-radius: 12px;
-		text-align: center;
-		position: relative;
-	}
-
-	.ghost-label {
-		font-size: 0.85rem;
-		color: #888888;
-		margin-bottom: 12px;
-	}
-
-	.ghost-text-wrapper {
-		position: relative;
-		display: inline-block;
-		width: 100%;
-	}
-
-	.ghost-text {
-		font-size: clamp(1.8rem, 4.5vw, 3rem);
-		font-weight: 600;
-		color: #ffffff;
-		opacity: 0.25;
-		letter-spacing: normal;
-		display: block;
-		user-select: none;
-		text-align: center;
-	}
-
-	.ghost-text-chars {
-		font-size: clamp(1.8rem, 4.5vw, 3rem);
-		font-weight: 600;
-		text-align: center;
-		user-select: none;
-	}
-
-	.char-correct {
-		color: #ffffff;
-		opacity: 1;
-	}
-
-	.char-error {
-		color: #e5484d;
-		opacity: 1;
-	}
-
-	.char-untyped {
-		color: #ffffff;
-		opacity: 0.25;
-	}
-
-	.hidden-typing-input {
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: 100%;
-		height: 100%;
-		opacity: 0;
-		cursor: default;
-		border: none;
-		outline: none;
-	}
-
-	.typing-input-overlay {
-		position: absolute;
-		top: 0;
-		left: 0;
-		width: 100%;
-		height: 100%;
-		background: transparent;
-		border: none;
-		font-size: clamp(1.8rem, 4.5vw, 3rem);
-		font-weight: 600;
-		font-family: inherit;
-		text-align: center;
-		color: #ffffff;
-		outline: none;
-		letter-spacing: normal;
-	}
-
-	.typing-input-overlay.error-input {
-		color: #e5484d !important;
-	}
-
-	.finish-screen {
-		text-align: center;
-		background: #181818;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
-		padding: 40px;
-		border-radius: 12px;
-	}
-	.finish-screen h2 {
-		color: #398e4a;
-		margin-bottom: 12px;
-		font-size: 1.8rem;
-	}
-	.finish-screen p {
-		color: #888888;
-		margin-bottom: 24px;
-		font-size: 1.1rem;
-	}
-
-	.restart-btn {
-		padding: 12px 32px;
-		background: #ffffff;
-		color: #000000;
-		border: none;
-		border-radius: 6px;
-		font-size: 1.1rem;
-		font-weight: 500;
-		cursor: pointer;
-		font-family: inherit;
-	}
-
-	/* Map Viewport */
-	.map-wrapper {
-		background: #121212;
-		border-radius: 12px;
-		overflow: hidden;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
-		width: 100%;
-	}
-
-	.map-status-bar {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding: 12px 16px;
-		background: #181818;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-		font-size: 0.85rem;
-		color: #888;
-	}
-	.map-status-bar strong {
-		color: #fff;
-	}
-
-	.metro-map {
-		width: 100%;
-		height: clamp(250px, 40vh, 350px);
-		display: block;
-		background: #101010;
-	}
-
-	.station-group {
-		pointer-events: none;
-	}
-
-	.station-name {
-		fill: #dddddd;
-		font-size: 8px;
-		font-weight: 600;
-		text-anchor: start;
-		dominant-baseline: middle;
-		user-select: none;
-		paint-order: stroke fill;
-		stroke: #0f0f0f;
-		stroke-width: 2.5px;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-	.station-name.passed-name {
-		fill: #aaaaaa;
-	}
-	.station-name.active-name {
-		fill: #ffffff;
-		font-weight: 700;
-		font-size: 9px;
-	}
-
-	@keyframes pulse {
-		0% {
-			r: 8;
-			opacity: 1;
-		}
-		50% {
-			r: 18;
-			opacity: 0.2;
-		}
-		100% {
-			r: 8;
-			opacity: 1;
+	@media (max-width: 900px) {
+		.main-workspace {
+			grid-template-columns: 1fr;
 		}
 	}
-	.pulse-ring {
-		animation: pulse 2s infinite;
+
+	@media (max-width: 600px) {
+		.app-shell {
+			padding: 10px;
+		}
+		.outer-frame {
+			padding: 12px;
+			border-radius: 20px;
+		}
+		.finish-stats-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.pulse-ring {
+			animation: none;
+		}
 	}
 </style>
