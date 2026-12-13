@@ -18,6 +18,10 @@
 		resume: 'ادامه',
 		startAgain: 'شروع مجدد',
 		recordsButton: 'سوابق',
+		guideButton: 'راهنما',
+		guideTitle: 'راهنمای تمرین تایپ ده انگشتی',
+		guideDesc:
+			'مترو تایپینگ برای تقویت سرعت و دقت تایپ ده انگشتی (Touch Typing) طراحی شده است تا بدون نگاه کردن به کیبورد، کلمات فارسی و انگلیسی را روان تایپ کنید.',
 		selectStartTitle: 'تنظیمات مسیر و زبان',
 		selectStartDesc: 'زبان تایپ، خط مترو و ایستگاه مبدأ خود را انتخاب کنید.',
 		selectLangLabel: 'زبان تایپ',
@@ -55,8 +59,11 @@
 	let typedText = $state('');
 	let errorBlocked = $state(false);
 	let soundMuted = $state(false);
+	let isDark = $state(false);
+	let isComposing = $state(false);
 	let gameFinished = $state(false);
 	let isPaused = $state(false);
+	let showGuideModal = $state(false);
 
 	// Starting station selection modal state
 	let showStartModal = $state(true);
@@ -366,8 +373,8 @@
 	);
 	let incorrectKeystrokes = $derived(Math.max(0, totalKeystrokes - correctKeystrokes));
 
-	let viewBoxX = $derived(targetStation ? targetStation.x - 60 : 0);
-	let viewBoxY = $derived(targetStation ? targetStation.y - 60 : 0);
+	let viewBoxX = $derived(targetStation ? targetStation.x - 100 : 0);
+	let viewBoxY = $derived(targetStation ? targetStation.y - 100 : 0);
 
 	let selectedStartLine = $derived<MetroLine>(metroLines[selectedStartLineIndex]);
 	let selectedStartStation = $derived<MetroStation>(
@@ -379,20 +386,20 @@
 		idx: number
 	): { x: number; y: number; anchor: 'start' | 'middle' | 'end' } {
 		if (idx === currentIndex) {
-			return { x: station.x, y: station.y - 10, anchor: 'middle' };
+			return { x: station.x, y: station.y - 14, anchor: 'middle' };
 		}
 		const active = targetStation;
 		if (!active) {
-			return { x: station.x, y: station.y + 11, anchor: 'middle' };
+			return { x: station.x, y: station.y + 16, anchor: 'middle' };
 		}
 		const dx = station.x - active.x;
 		const dy = station.y - active.y;
 		if (Math.abs(dy) >= Math.abs(dx)) {
 			return idx < currentIndex
-				? { x: station.x + 7, y: station.y + 1.5, anchor: 'start' }
-				: { x: station.x - 7, y: station.y + 1.5, anchor: 'end' };
+				? { x: station.x + 10, y: station.y + 2, anchor: 'start' }
+				: { x: station.x - 10, y: station.y + 2, anchor: 'end' };
 		}
-		return { x: station.x, y: station.y + 11, anchor: 'middle' };
+		return { x: station.x, y: station.y + 16, anchor: 'middle' };
 	}
 
 	let visibleMapStations = $derived.by(() => {
@@ -408,8 +415,35 @@
 	});
 
 	let hasOpenModal = $derived(
-		showStartModal || showRecordsModal || showCollisionModal || showLineEndModal || isPaused
+		showStartModal ||
+			showRecordsModal ||
+			showGuideModal ||
+			showCollisionModal ||
+			showLineEndModal ||
+			isPaused
 	);
+
+	$effect(() => {
+		if (typeof window !== 'undefined') {
+			const savedTheme = localStorage.getItem('metro_typing_theme');
+			if (savedTheme === 'dark') {
+				isDark = true;
+			}
+		}
+	});
+
+	$effect(() => {
+		if (typeof document !== 'undefined') {
+			document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+		}
+	});
+
+	function toggleTheme(): void {
+		isDark = !isDark;
+		if (typeof window !== 'undefined') {
+			localStorage.setItem('metro_typing_theme', isDark ? 'dark' : 'light');
+		}
+	}
 
 	$effect(() => {
 		if (typeof document !== 'undefined') {
@@ -427,6 +461,10 @@
 		if (isLineDropdownOpen || isStationDropdownOpen) {
 			isLineDropdownOpen = false;
 			isStationDropdownOpen = false;
+			return;
+		}
+		if (showGuideModal) {
+			showGuideModal = false;
 			return;
 		}
 		if (showRecordsModal) {
@@ -548,39 +586,16 @@
 		}
 	}
 
-	function handleInput(e: Event): void {
+	function processTypedString(raw: string): void {
 		if (gameFinished || showCollisionModal || showLineEndModal || isPaused) return;
-		const target = e.currentTarget as HTMLInputElement;
-		const val = expandLigatures(target.value);
-		const prevLen = typedText.length;
+		const added = expandLigatures(raw);
+		if (!added) return;
 
-		if (val.length > 0 && !timerStarted) {
+		if (!timerStarted) {
 			ensureTimerStarted();
 		}
 
-		if (val.length <= prevLen) {
-			errorBlocked = false;
-			typedText = val;
-			if (target.value !== val) {
-				target.value = val;
-			}
-			pinInputCaretToEnd();
-			return;
-		}
-
-		let added: string;
-		if (val.startsWith(typedText)) {
-			added = val.slice(prevLen);
-		} else {
-			let diffIdx = 0;
-			while (diffIdx < prevLen && val[diffIdx] === typedText[diffIdx]) {
-				diffIdx++;
-			}
-			added = val.slice(diffIdx, diffIdx + (val.length - prevLen));
-		}
-
 		let nextTyped = typedText;
-		let blocked = false;
 
 		for (let offset = 0; offset < added.length; offset++) {
 			const idx = nextTyped.length;
@@ -589,7 +604,6 @@
 
 			if (idx >= targetStationName.length) {
 				errorBlocked = true;
-				blocked = true;
 				playErrorSound();
 				break;
 			}
@@ -618,23 +632,31 @@
 				}
 			}
 
+			// Forgive single-lam typing inside «الله» (e.g. typing «اله» bridges the double-lam)
+			if (
+				expectedChar === 'ل' &&
+				targetStationName[idx + 1] === 'ه' &&
+				nextTyped.endsWith('ال') &&
+				normalizeChar(typedChar) === 'ه'
+			) {
+				correctKeystrokes++;
+				nextTyped += 'له';
+				errorBlocked = false;
+				continue;
+			}
+
 			if (normalizeChar(typedChar) === normalizeChar(expectedChar)) {
 				correctKeystrokes++;
 				nextTyped += expectedChar;
 				errorBlocked = false;
 			} else {
 				errorBlocked = true;
-				blocked = true;
 				playErrorSound();
 				break;
 			}
 		}
 
 		typedText = nextTyped;
-		if (blocked || target.value !== nextTyped) {
-			target.value = nextTyped;
-		}
-		pinInputCaretToEnd();
 
 		if (normalizeForCompletion(nextTyped) === normalizeForCompletion(targetStationName)) {
 			completedCharsCount += targetStationName.length;
@@ -646,13 +668,47 @@
 				interchangeOptions = interchanges;
 				showCollisionModal = true;
 				typedText = '';
-				target.value = '';
 				errorBlocked = false;
 				return;
 			}
 
-			target.value = '';
 			advanceStation();
+		}
+	}
+
+	function handleInputKeydown(e: KeyboardEvent): void {
+		if (gameFinished || showCollisionModal || showLineEndModal || isPaused) return;
+		if (e.key === 'Backspace' && !isComposing) {
+			const input = e.currentTarget as HTMLInputElement;
+			if (input.value.length === 0) {
+				e.preventDefault();
+				errorBlocked = false;
+				if (typedText.length > 0) {
+					typedText = typedText.slice(0, -1);
+				}
+			}
+		}
+	}
+
+	function handleInput(e: Event): void {
+		if (gameFinished || showCollisionModal || showLineEndModal || isPaused) return;
+		const inputEvent = e as InputEvent;
+		if (inputEvent.isComposing || isComposing) return;
+		const target = e.currentTarget as HTMLInputElement;
+		const raw = target.value;
+		target.value = '';
+		if (raw) {
+			processTypedString(raw);
+		}
+	}
+
+	function handleCompositionEnd(e: CompositionEvent): void {
+		isComposing = false;
+		const target = e.currentTarget as HTMLInputElement;
+		const raw = target.value;
+		target.value = '';
+		if (raw) {
+			processTypedString(raw);
 		}
 	}
 
@@ -752,7 +808,14 @@
 	<div class="kpi-pill">
 		<span class="micro-badge badge-{tone}">{label}</span>
 		<div class="kpi-readout">
-			<DotMatrixValue value={val} cellSize={2.7} dotRadius={1.0} charGap={3} color="#18181B" />
+			<DotMatrixValue
+				value={val}
+				cellSize={2.7}
+				dotRadius={1.0}
+				charGap={3}
+				color={isDark ? '#F4F5F7' : '#18181B'}
+				dimColor={isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(24, 24, 27, 0.08)'}
+			/>
 			<span class="kpi-unit">{unit}</span>
 		</div>
 	</div>
@@ -785,6 +848,32 @@
 				<button
 					type="button"
 					class="pill-icon-btn lg-pressable"
+					onclick={toggleTheme}
+					aria-label={isDark ? 'حالت روشن' : 'حالت تاریک'}
+					title={isDark ? 'حالت روشن' : 'حالت تاریک'}
+				>
+					{#if isDark}
+						<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<circle cx="12" cy="12" r="5"></circle>
+							<line x1="12" y1="1" x2="12" y2="3"></line>
+							<line x1="12" y1="21" x2="12" y2="23"></line>
+							<line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+							<line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+							<line x1="1" y1="12" x2="3" y2="12"></line>
+							<line x1="21" y1="12" x2="23" y2="12"></line>
+							<line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+							<line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+						</svg>
+					{:else}
+						<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+						</svg>
+					{/if}
+				</button>
+
+				<button
+					type="button"
+					class="pill-icon-btn lg-pressable"
 					onclick={() => (soundMuted = !soundMuted)}
 					aria-label={soundMuted ? 'فعال‌سازی صدا' : 'قطع صدا'}
 					title={soundMuted ? 'فعال‌سازی صدا' : 'قطع صدا'}
@@ -801,6 +890,10 @@
 							<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
 						</svg>
 					{/if}
+				</button>
+
+				<button type="button" class="pill-btn lg-pressable" onclick={() => (showGuideModal = true)}>
+					{t.guideButton}
 				</button>
 
 				<button type="button" class="pill-btn lg-pressable" onclick={openRecordsModal}>
@@ -885,8 +978,10 @@
 								<input
 									bind:this={hiddenInputRef}
 									type="text"
-									value={typedText}
 									oninput={handleInput}
+									onkeydown={handleInputKeydown}
+									oncompositionstart={() => (isComposing = true)}
+									oncompositionend={handleCompositionEnd}
 									onfocus={pinInputCaretToEnd}
 									onclick={pinInputCaretToEnd}
 									onselect={pinInputCaretToEnd}
@@ -934,15 +1029,36 @@
 						<div class="finish-stats-grid">
 							<div class="finish-stat">
 								<span class="finish-stat-label">Raw WPM</span>
-								<DotMatrixValue value={rawWpm} cellSize={3.0} dotRadius={1.1} charGap={3} color="#18181B" />
+								<DotMatrixValue
+									value={rawWpm}
+									cellSize={3.0}
+									dotRadius={1.1}
+									charGap={3}
+									color={isDark ? '#F4F5F7' : '#18181B'}
+									dimColor={isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(24, 24, 27, 0.08)'}
+								/>
 							</div>
 							<div class="finish-stat">
 								<span class="finish-stat-label">{t.accuracy}</span>
-								<DotMatrixValue value={`${accuracy}%`} cellSize={3.0} dotRadius={1.1} charGap={3} color="#15803D" />
+								<DotMatrixValue
+									value={`${accuracy}%`}
+									cellSize={3.0}
+									dotRadius={1.1}
+									charGap={3}
+									color={isDark ? '#86EFAC' : '#15803D'}
+									dimColor={isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(24, 24, 27, 0.08)'}
+								/>
 							</div>
 							<div class="finish-stat">
 								<span class="finish-stat-label">{t.time}</span>
-								<DotMatrixValue value={elapsedTime} cellSize={3.0} dotRadius={1.1} charGap={3} color="#18181B" />
+								<DotMatrixValue
+									value={elapsedTime}
+									cellSize={3.0}
+									dotRadius={1.1}
+									charGap={3}
+									color={isDark ? '#F4F5F7' : '#18181B'}
+									dimColor={isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(24, 24, 27, 0.08)'}
+								/>
 							</div>
 						</div>
 
@@ -979,13 +1095,13 @@
 				</div>
 
 				<div class="map-canvas">
-					<svg viewBox="{viewBoxX} {viewBoxY} 120 120" class="metro-map">
+					<svg viewBox="{viewBoxX} {viewBoxY} 200 200" class="metro-map">
 						{#each metroLines as line (line.id)}
 							<polyline
 								points={line.stations.map((s) => `${s.x},${s.y}`).join(' ')}
 								fill="none"
 								stroke={line.color}
-								stroke-width={line.id === currentLine.id ? '4.5' : '1.8'}
+								stroke-width={line.id === currentLine.id ? '5' : '2.2'}
 								stroke-linecap="round"
 								stroke-linejoin="round"
 								opacity={line.id === currentLine.id ? '0.95' : '0.35'}
@@ -998,14 +1114,14 @@
 								<circle
 									cx={station.x}
 									cy={station.y}
-									r={i === currentIndex ? 5.5 : 3.2}
+									r={i === currentIndex ? 7 : 4.2}
 									fill={i === currentIndex
 										? currentLine.color
 										: i < currentIndex
 											? currentLine.color
 											: '#94a3b8'}
-									stroke="#FFFFFF"
-									stroke-width="1.6"
+									stroke={isDark ? '#11141B' : '#FFFFFF'}
+									stroke-width="2"
 								/>
 								<text
 									x={labelPos.x}
@@ -1024,10 +1140,10 @@
 							<circle
 								cx={targetStation.x}
 								cy={targetStation.y}
-								r="9.5"
+								r="12.5"
 								fill="none"
 								stroke={currentLine.color}
-								stroke-width="1.8"
+								stroke-width="2"
 								class="pulse-ring"
 							/>
 						{/if}
@@ -1308,6 +1424,65 @@
 		</div>
 	{/if}
 
+	<!-- Guide Modal (Touch Typing Practice) -->
+	{#if showGuideModal}
+		<div
+			class="modal-overlay"
+			transition:fade={{ duration: 160 }}
+			onclick={(e) => {
+				if (e.target === e.currentTarget) showGuideModal = false;
+			}}
+			role="presentation"
+		>
+			<div
+				class="modal-panel glass"
+				transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="guide-modal-title"
+				tabindex="-1"
+			>
+				<div class="modal-header">
+					<span class="micro-badge badge-lime">تمرین تایپ ده انگشتی</span>
+					<h2 id="guide-modal-title" style="margin-top: 8px;">{t.guideTitle}</h2>
+					<p>{t.guideDesc}</p>
+				</div>
+
+				<div class="guide-list">
+					<div class="guide-item">
+						<span class="micro-badge badge-mint">۱</span>
+						<div>
+							<strong>موقعیت انگشتان (Home Row)</strong>
+							<p>انگشتان را روی ردیف وسط کیبورد بگذارید و بدون نگاه کردن به کلیدها تایپ کنید.</p>
+						</div>
+					</div>
+					<div class="guide-item">
+						<span class="micro-badge badge-slate">۲</span>
+						<div>
+							<strong>دقت قبل از سرعت</strong>
+							<p>هنگام زدن کلید اشتباه، مکان‌نما متوقف می‌شود تا حافظه عضلانی شما اصلاح شود.</p>
+						</div>
+					</div>
+					<div class="guide-item">
+						<span class="micro-badge badge-slate">۳</span>
+						<div>
+							<strong>نیم‌فاصله هوشمند و کنترل سریع</strong>
+							<p>در کلمات مرکب فارسی می‌توانید از نیم‌فاصله، فاصله یا تایپ پیوسته استفاده کنید و با Esc توقف بزنید.</p>
+						</div>
+					</div>
+				</div>
+
+				<button
+					type="button"
+					class="pill-btn pill-btn-dark modal-cta lg-pressable"
+					onclick={() => (showGuideModal = false)}
+				>
+					{t.close}
+				</button>
+			</div>
+		</div>
+	{/if}
+
 	<!-- Pause Overlay -->
 	{#if isPaused}
 		<div class="modal-overlay" transition:fade={{ duration: 160 }}>
@@ -1514,17 +1689,17 @@
 	}
 
 	.pill-btn:hover {
-		background: #eef0f4;
+		background: var(--pill-hover);
 	}
 
 	.pill-btn-dark {
-		background: #18181b;
-		color: #ffffff;
+		background: var(--btn-dark-bg);
+		color: var(--btn-dark-fg);
 		border-color: transparent;
 	}
 
 	.pill-btn-dark:hover {
-		background: #27272a;
+		background: var(--btn-dark-hover);
 	}
 
 	.pill-btn-lime {
@@ -1557,7 +1732,7 @@
 
 	.pill-icon-btn:hover {
 		color: var(--label);
-		background: #eef0f4;
+		background: var(--pill-hover);
 	}
 
 	.lg-pressable:active {
@@ -1701,11 +1876,11 @@
 	}
 
 	.char-untyped {
-		color: rgba(24, 24, 27, 0.25);
+		color: var(--untyped-ink);
 	}
 
 	.char-correct {
-		color: #18181b;
+		color: var(--label);
 		text-shadow: 0 0 0.025em currentColor;
 	}
 
@@ -1729,8 +1904,8 @@
 		left: 0;
 		width: 2.5px;
 		border-radius: 2px;
-		background: #18181b;
-		box-shadow: 0 0 8px rgba(24, 24, 27, 0.28);
+		background: var(--caret-ink);
+		box-shadow: 0 0 8px var(--caret-glow);
 		pointer-events: none;
 		transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
 		animation: caret-blink 1.05s ease-in-out infinite;
@@ -1865,7 +2040,7 @@
 		flex: 1;
 		min-height: 0;
 		border-radius: var(--r-card);
-		background: #f8fafc;
+		background: var(--map-bg);
 		border: 1px solid var(--bento-border);
 		overflow: hidden;
 	}
@@ -1879,23 +2054,23 @@
 
 	.station-name {
 		font-family: var(--font);
-		font-size: 5.2px;
-		fill: #475569;
+		font-size: 7.5px;
+		fill: var(--map-text);
 		font-weight: 600;
 		paint-order: stroke fill;
-		stroke: #f8fafc;
-		stroke-width: 2.2px;
+		stroke: var(--map-halo);
+		stroke-width: 3.2px;
 		stroke-linejoin: round;
 	}
 
 	.station-name.active-name {
-		fill: #18181b;
+		fill: var(--map-text-active);
 		font-weight: 700;
-		font-size: 6.5px;
+		font-size: 9.2px;
 	}
 
 	.station-name.passed-name {
-		fill: #64748b;
+		fill: var(--map-text-passed);
 	}
 
 	.pulse-ring {
@@ -1928,9 +2103,39 @@
 		justify-content: center;
 		overflow-y: auto;
 		padding: 20px;
-		background: rgba(242, 243, 245, 0.65);
+		background: var(--overlay-bg);
 		-webkit-backdrop-filter: blur(8px);
 		backdrop-filter: blur(8px);
+	}
+
+	.guide-list {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.guide-item {
+		display: flex;
+		align-items: flex-start;
+		gap: 10px;
+		padding: 12px 14px;
+		border-radius: var(--r-row);
+		background: var(--surface-2);
+		border: 1px solid var(--bento-border);
+	}
+
+	.guide-item strong {
+		display: block;
+		font-size: var(--t-footnote);
+		color: var(--label);
+		margin-bottom: 2px;
+	}
+
+	.guide-item p {
+		margin: 0;
+		font-size: var(--t-caption-1);
+		color: var(--label-2);
+		line-height: 1.55;
 	}
 
 	.modal-panel {
@@ -2072,9 +2277,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		background: #ffffff;
-		border: 1px solid rgba(0, 0, 0, 0.08);
-		box-shadow: 0 20px 48px rgba(15, 23, 42, 0.14);
+		background: var(--dropdown-bg);
+		border: 1px solid var(--bento-border);
+		box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
 	}
 
 	.dropdown-menu.drop-up {
