@@ -53,6 +53,8 @@
 	let currentIndex = $state(0);
 	let direction = $state<1 | -1>(1);
 	let typedText = $state('');
+	let errorBlocked = $state(false);
+	let soundMuted = $state(false);
 	let gameFinished = $state(false);
 	let isPaused = $state(false);
 
@@ -97,6 +99,40 @@
 	let caretHeight = $state(36);
 	let caretVisible = $state(false);
 
+	let audioCtx: AudioContext | null = null;
+
+	function playErrorSound(): void {
+		if (soundMuted || typeof window === 'undefined') return;
+		const AudioContextClass =
+			window.AudioContext ||
+			(window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+		if (!AudioContextClass) return;
+
+		if (!audioCtx) {
+			audioCtx = new AudioContextClass();
+		}
+		if (audioCtx.state === 'suspended') {
+			void audioCtx.resume();
+		}
+
+		const now = audioCtx.currentTime;
+		const osc = audioCtx.createOscillator();
+		const gain = audioCtx.createGain();
+
+		osc.type = 'triangle';
+		osc.frequency.setValueAtTime(190, now);
+		osc.frequency.exponentialRampToValueAtTime(125, now + 0.075);
+
+		gain.gain.setValueAtTime(0.001, now);
+		gain.gain.linearRampToValueAtTime(0.075, now + 0.008);
+		gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+		osc.connect(gain);
+		gain.connect(audioCtx.destination);
+		osc.start(now);
+		osc.stop(now + 0.085);
+	}
+
 	let targetStation = $derived<MetroStation | undefined>(currentLine.stations[currentIndex]);
 
 	const getStationName = (station: MetroStation): string =>
@@ -114,10 +150,15 @@
 	}
 
 	function getCharClass(idx: number): string {
-		if (idx >= typedText.length) return 'char-untyped';
-		const typedCh = normalizeChar(typedText[idx] || '');
-		const targetCh = normalizeChar(targetStationName[idx] || '');
-		return typedCh === targetCh ? 'char-correct' : 'char-error';
+		if (idx < typedText.length) {
+			const typedCh = normalizeChar(typedText[idx] || '');
+			const targetCh = normalizeChar(targetStationName[idx] || '');
+			return typedCh === targetCh ? 'char-correct' : 'char-error';
+		}
+		if (idx === typedText.length && errorBlocked) {
+			return 'char-error';
+		}
+		return 'char-untyped';
 	}
 
 	let extraChars = $derived(
@@ -315,6 +356,7 @@
 		showCollisionModal = false;
 		gameFinished = false;
 		typedText = '';
+		errorBlocked = false;
 		isPaused = false;
 		timerStarted = false;
 		startTime = null;
@@ -345,6 +387,7 @@
 		currentIndex = selectedStartStationIndex;
 		direction = 1;
 		typedText = '';
+		errorBlocked = false;
 		gameFinished = false;
 		isPaused = false;
 		showStartModal = false;
@@ -385,23 +428,44 @@
 			ensureTimerStarted();
 		}
 
-		if (val.length > prevLen) {
-			const added = val.slice(prevLen);
-			for (let offset = 0; offset < added.length; offset++) {
-				const idx = prevLen + offset;
-				totalKeystrokes++;
-				if (
-					idx < targetStationName.length &&
-					normalizeChar(added[offset]) === normalizeChar(targetStationName[idx] || '')
-				) {
-					correctKeystrokes++;
-				}
+		// Handle backspace / deletion cleanly
+		if (val.length <= prevLen) {
+			errorBlocked = false;
+			typedText = val;
+			return;
+		}
+
+		const added = val.slice(prevLen);
+		let nextTyped = typedText;
+		let blocked = false;
+
+		for (let offset = 0; offset < added.length; offset++) {
+			const idx = nextTyped.length;
+			const typedChar = added[offset];
+			totalKeystrokes++;
+
+			if (
+				idx < targetStationName.length &&
+				normalizeChar(typedChar) === normalizeChar(targetStationName[idx] || '')
+			) {
+				correctKeystrokes++;
+				nextTyped += targetStationName[idx];
+				errorBlocked = false;
+			} else {
+				// Block progression on mistyped character and trigger error state + sound
+				errorBlocked = true;
+				blocked = true;
+				playErrorSound();
+				break;
 			}
 		}
 
-		typedText = val;
+		typedText = nextTyped;
+		if (blocked || target.value !== nextTyped) {
+			target.value = nextTyped;
+		}
 
-		if (normalizeChar(val.trim()) === normalizeChar(targetStationName.trim())) {
+		if (normalizeChar(nextTyped.trim()) === normalizeChar(targetStationName.trim())) {
 			completedCharsCount += targetStationName.length;
 			const interchanges = getInterchangeLines(targetStationName, currentLine.id, lang);
 
@@ -411,6 +475,7 @@
 				interchangeOptions = interchanges;
 				showCollisionModal = true;
 				typedText = '';
+				errorBlocked = false;
 				return;
 			}
 
@@ -423,10 +488,12 @@
 		if (nextIndex >= 0 && nextIndex < currentLine.stations.length) {
 			currentIndex = nextIndex;
 			typedText = '';
+			errorBlocked = false;
 		} else {
 			pauseClock();
 			showLineEndModal = true;
 			typedText = '';
+			errorBlocked = false;
 		}
 	}
 
@@ -458,6 +525,7 @@
 		}
 		showCollisionModal = false;
 		typedText = '';
+		errorBlocked = false;
 		resumeClock();
 		await tick();
 		hiddenInputRef?.focus();
@@ -539,6 +607,29 @@
 				</div>
 
 				<div class="toolbar-actions">
+					<button
+						type="button"
+						class="glass-icon-btn lg-pressable"
+						data-refract
+						use:refract
+						onclick={() => (soundMuted = !soundMuted)}
+						aria-label={soundMuted ? 'فعال‌سازی صدا' : 'قطع صدا'}
+						title={soundMuted ? 'فعال‌سازی صدا' : 'قطع صدا'}
+					>
+						{#if soundMuted}
+							<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+								<line x1="23" y1="9" x2="17" y2="15"></line>
+								<line x1="17" y1="9" x2="23" y2="15"></line>
+							</svg>
+						{:else}
+							<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+								<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+							</svg>
+						{/if}
+					</button>
+
 					<button
 						type="button"
 						class="glass-btn lg-pressable"
