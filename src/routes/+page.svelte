@@ -1099,8 +1099,9 @@
 	}
 
 	.app-shell {
-		min-height: 100vh;
-		padding: 20px;
+		height: 100dvh;
+		overflow: hidden;
+		padding: clamp(8px, 1.6vw, 20px);
 		display: flex;
 		flex-direction: column;
 		direction: rtl;
@@ -1111,18 +1112,20 @@
 	/* Metallic / lit outer frame border */
 	.outer-frame {
 		flex: 1;
+		min-height: 0;
 		width: 100%;
 		max-width: 1180px;
 		margin: 0 auto;
-		padding: 18px 22px 24px;
-		border-radius: 28px;
+		padding: clamp(10px, 1.8vw, 20px) clamp(12px, 2vw, 22px);
+		border-radius: clamp(18px, 2.4vw, 28px);
 		background: linear-gradient(180deg, rgba(18, 20, 26, 0.92) 0%, rgba(11, 12, 15, 0.96) 100%);
 		border: 1px solid var(--frame-border);
 		box-shadow: var(--frame-shadow);
 		display: flex;
 		flex-direction: column;
-		gap: 20px;
+		gap: clamp(10px, 1.6vh, 18px);
 		position: relative;
+		overflow: hidden;
 	}
 
 	.outer-frame::before {
@@ -1150,8 +1153,7 @@
 
 	/* Toolbar (Liquid Glass) */
 	.toolbar-wrap {
-		position: sticky;
-		top: 14px;
+		flex-shrink: 0;
 		z-index: 40;
 	}
 
@@ -1160,8 +1162,8 @@
 		align-items: center;
 		justify-content: space-between;
 		flex-wrap: wrap;
-		gap: 14px;
-		padding: 10px 14px;
+		gap: clamp(8px, 1.2vw, 14px);
+		padding: clamp(8px, 1vw, 10px) clamp(10px, 1.4vw, 14px);
 		border-radius: var(--r-panel);
 	}
 
@@ -1333,9 +1335,12 @@
 	/* Main Workspace (Opaque Content Layer) */
 	.main-workspace {
 		flex: 1;
+		min-height: 0;
+		min-width: 0;
 		display: grid;
 		grid-template-columns: 1.25fr 0.95fr;
-		gap: 18px;
+		grid-template-rows: minmax(0, 1fr);
+		gap: clamp(10px, 1.6vw, 18px);
 		align-items: stretch;
 	}
 
@@ -1343,6 +1348,8 @@
 	.map-card {
 		display: flex;
 		flex-direction: column;
+		min-height: 0;
+		min-width: 0;
 	}
 
 	.stage-card,
@@ -1351,21 +1358,23 @@
 		border: 1px solid var(--frame-border);
 		border-radius: var(--r-panel);
 		box-shadow: var(--card-shadow);
-		padding: 24px;
+		padding: clamp(14px, 2vw, 24px);
 		height: 100%;
+		min-height: 0;
+		overflow: hidden;
 	}
 
 	.stage-card {
 		display: flex;
 		flex-direction: column;
 		justify-content: space-between;
-		gap: 20px;
+		gap: clamp(10px, 1.6vh, 20px);
 	}
 
 	.stage-idle {
 		justify-content: center;
 		align-items: center;
-		min-height: 280px;
+		min-height: 0;
 	}
 
 	.idle-text {
@@ -1422,16 +1431,17 @@
 	/* Opaque Typing Area — strictly NO glass/blur/refraction */
 	.typing-prompt-surface {
 		flex: 1;
-		min-height: 170px;
+		min-height: 0;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		padding: 28px 24px;
+		padding: clamp(14px, 2.2vw, 28px) clamp(12px, 2vw, 24px);
 		border-radius: var(--r-card);
 		background: var(--ground);
 		border: 1px solid rgba(255, 255, 255, 0.06);
 		cursor: text;
 		position: relative;
+		overflow: hidden;
 	}
 
 	.ghost-text-wrapper {
@@ -1646,7 +1656,7 @@
 
 	.map-canvas {
 		flex: 1;
-		min-height: 260px;
+		min-height: 0;
 		border-radius: var(--r-card);
 		background: var(--ground);
 		border: 1px solid rgba(255, 255, 255, 0.06);
@@ -1656,7 +1666,7 @@
 	.metro-map {
 		width: 100%;
 		height: 100%;
-		min-height: 260px;
+		min-height: 0;
 		display: block;
 	}
 
@@ -1714,11 +1724,13 @@
 	.modal-panel {
 		width: 100%;
 		max-width: 460px;
-		padding: 26px;
+		max-height: calc(100dvh - 24px);
+		overflow-y: auto;
+		padding: clamp(18px, 2.5vw, 26px);
 		border-radius: var(--r-panel);
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
+		gap: 16px;
 	}
 
 	.records-modal {
@@ -1946,16 +1958,48 @@
 	@media (max-width: 900px) {
 		.main-workspace {
 			grid-template-columns: 1fr;
+			grid-template-rows: minmax(0, 1.1fr) minmax(0, 0.9fr);
 		}
 	}
 
 	@media (max-width: 600px) {
 		.app-shell {
-			padding: 10px;
+			padding: 8px;
 		}
 		.outer-frame {
-			padding: 12px;
-			border-radius: 20px;
+			padding: 10px;
+			border-radius: 18px;
+			gap: 10px;
+		}
+		.toolbar {
+			gap: 8px;
+			padding: 8px 10px;
+			border-radius: 16px;
+		}
+		.brand-title {
+			font-size: 15px;
+		}
+		.metrics-strip {
+			gap: 8px;
+			padding: 4px 10px;
+		}
+		.metric-label {
+			font-size: 11px;
+		}
+		.metric-value {
+			font-size: 12px;
+		}
+		.glass-btn {
+			min-height: 32px;
+			padding: 5px 10px;
+			font-size: 12px;
+		}
+		.glass-icon-btn {
+			width: 32px;
+			height: 32px;
+		}
+		.ghost-text-chars {
+			font-size: clamp(20px, 5.2vw, 30px);
 		}
 		.finish-stats-grid {
 			grid-template-columns: repeat(2, 1fr);
