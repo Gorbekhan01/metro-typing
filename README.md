@@ -1,43 +1,52 @@
-# Metro Typing (مترو تایپینگ)
+# 🚇 مترو تایپینگ | Metro Typing
 
-A bilingual (**Persian & English**) 10-finger touch typing practice web app built with **Svelte 5** and **SvelteKit**, themed around the **Tehran Metro** network.
+<div dir="rtl">
 
-## Features
+**مترو تایپینگ** یک وب‌اپلیکیشن سبک و دوست‌داشتنی برای تمرین **تایپ ده انگشتی** به زبان فارسی و انگلیسی است که شما را به سفری روی خطوط متروی تهران می‌برد! ⌨️✨
 
-- **Tehran Metro Routes & Interchanges:** Practice typing station names across all 7 Tehran Metro lines, with interactive interchange switching and reverse-direction runs.
-- **Bilingual Persian & English Typing:**
-  - Cursive-safe Persian rendering using the **Estedad** font family (`liga` / `calt` preserved).
-  - Smart **ZWNJ (`U+200C`) & ligature normalization** (supports `Shift+Space`, standard `Space`, continuous typing, and `U+FDF2` ligatures).
-- **10-Finger Touch Typing Focus:**
-  - Strict error blocking that pauses progression on mistyped keys until the correct character is entered, paired with low-latency **Web Audio API** error feedback (with mute toggle).
-  - Built-in **Touch Typing Guide** (`راهنما`) in the header bar.
-- **Standard Typing Metrics & Telemetry:**
-  - Timer starts strictly on the first keypress and pauses cleanly during modals/pause.
-  - Standard 5-character-word **Net WPM**, **Raw WPM**, **Accuracy (%)**, and character breakdown summary, saved locally in `localStorage`.
-- **Soft-Bento UI & Light/Dark Mode:**
-  - Clean Soft-Bento cards, **5×7 LED dot-matrix** SVG numerals for live KPIs, live zoomed-out SVG metro map with line colors, and persistent Light/Dark mode toggle.
+به جای تایپ کردن جملات تکراری و خسته‌کننده، خط و ایستگاه مبدأ خودتان را انتخاب کنید، با تایپ اسم هر ایستگاه روی نقشه جلو بروید و در ایستگاه‌های تقاطعی مسیرتان را عوض کنید.
 
-## Getting Started
+### ✨ ویژگی‌ها
+- 🗺️ **سفر روی ۷ خط متروی تهران:** حرکت زنده روی نقشه با رنگ واقعی هر خط و امکان تغییر مسیر در ایستگاه‌های تقاطعی.
+- ⌨️ **مناسب تمرین تایپ ده انگشتی:** تمرکز روی دقت و حافظه عضلانی با توقف خودکار روی کلید اشتباه و صدای ملایم خطا (همراه با راهنمای داخلی در نوار بالا).
+- 🌐 **پشتیبانی از فارسی و انگلیسی:** تمرین روان با اسم فارسی و انگلیسی ایستگاه‌ها، با فونت خوانا و چیدمان تمیز.
+- 📊 **آمار دقیق سرعت و دقت:** اندازه‌گیری سرعت تایپ (WPM)، دقت و زمان از لحظه زدن اولین کلید، همراه با ثبت سوابق شما.
+- 🌗 **حالت روشن و تاریک:** رابط کاربری مدرن و چشم‌نواز با قابلیت تغییر تم در هر لحظه.
 
-Install dependencies:
+### 🚀 اجرای پروژه
 
 ```sh
 npm install
-```
-
-Start the development server:
-
-```sh
 npm run dev
-
-# or open directly in the browser
-npm run dev -- --open
 ```
 
-## Type Checking & Production Build
+</div>
+
+---
+
+# 🚇 Metro Typing
+
+**Metro Typing** is a clean, playful **10-finger touch typing** practice app in **Persian & English**, themed around the **Tehran Metro** network! ⌨️✨
+
+Instead of typing repetitive random words, pick your starting line and station, type your way across the map, and switch lines at interchange stations along the route.
+
+### ✨ Features
+- 🗺️ **Ride All 7 Tehran Metro Lines:** Watch your progress move live across an interactive metro map with authentic line colors and interchange switching.
+- ⌨️ **Built for Touch Typing:** Encourages muscle memory and accuracy by pausing on mistyped keys with gentle audio feedback (plus a built-in guide in the top bar).
+- 🌐 **Bilingual Persian & English:** Practice both Persian and English station names with crisp, legible typography.
+- 📊 **Live Speed & Accuracy:** Tracks your typing speed (WPM), accuracy, and elapsed time from your very first keypress, with saved run history.
+- 🌗 **Light & Dark Mode:** A soft, modern interface with an instant theme toggle.
+
+### 🚀 Getting Started
 
 ```sh
-npm run check
+npm install
+npm run dev
+```
+
+For a production build:
+
+```sh
 npm run build
 npm run preview
 ```
