@@ -242,6 +242,20 @@
 			.toLowerCase();
 	}
 
+	function expandLigatures(str: string): string {
+		return str.replace(/\uFDF2/g, '\u0627\u0644\u0644\u0647');
+	}
+
+	function pinInputCaretToEnd(): void {
+		if (!hiddenInputRef) return;
+		const len = hiddenInputRef.value.length;
+		try {
+			hiddenInputRef.setSelectionRange(len, len);
+		} catch {
+			// Ignore if input type does not support selection range
+		}
+	}
+
 	function getCharClass(idx: number): string {
 		if (idx < typedText.length) {
 			const typedCh = normalizeChar(typedText[idx] || '');
@@ -514,7 +528,7 @@
 	function handleInput(e: Event): void {
 		if (gameFinished || showCollisionModal || showLineEndModal || isPaused) return;
 		const target = e.currentTarget as HTMLInputElement;
-		const val = target.value;
+		const val = expandLigatures(target.value);
 		const prevLen = typedText.length;
 
 		if (val.length > 0 && !timerStarted) {
@@ -525,10 +539,24 @@
 		if (val.length <= prevLen) {
 			errorBlocked = false;
 			typedText = val;
+			if (target.value !== val) {
+				target.value = val;
+			}
+			pinInputCaretToEnd();
 			return;
 		}
 
-		const added = val.slice(prevLen);
+		let added: string;
+		if (val.startsWith(typedText)) {
+			added = val.slice(prevLen);
+		} else {
+			let diffIdx = 0;
+			while (diffIdx < prevLen && val[diffIdx] === typedText[diffIdx]) {
+				diffIdx++;
+			}
+			added = val.slice(diffIdx, diffIdx + (val.length - prevLen));
+		}
+
 		let nextTyped = typedText;
 		let blocked = false;
 
@@ -587,6 +615,7 @@
 		if (blocked || target.value !== nextTyped) {
 			target.value = nextTyped;
 		}
+		pinInputCaretToEnd();
 
 		if (normalizeChar(nextTyped.trim()) === normalizeChar(targetStationName.trim())) {
 			completedCharsCount += targetStationName.length;
@@ -854,6 +883,9 @@
 									type="text"
 									value={typedText}
 									oninput={handleInput}
+									onfocus={pinInputCaretToEnd}
+									onclick={pinInputCaretToEnd}
+									onselect={pinInputCaretToEnd}
 									class="hidden-typing-input"
 									autocomplete="off"
 									autocapitalize="off"
@@ -1060,7 +1092,7 @@
 
 						{#if isLineDropdownOpen}
 							<div
-								class="dropdown-menu scrollable"
+								class="dropdown-menu glass glass-text"
 								transition:fade={{ duration: 130 }}
 							>
 								{#each metroLines as line, i (line.id)}
@@ -1101,7 +1133,7 @@
 
 						{#if isStationDropdownOpen}
 							<div
-								class="dropdown-menu scrollable drop-up"
+								class="dropdown-menu scrollable glass glass-text"
 								transition:fade={{ duration: 130 }}
 							>
 								{#each selectedStartLine.stations as station, i (i)}
@@ -1723,6 +1755,7 @@
 	.char-error {
 		color: var(--sys-red);
 		background: var(--sys-red-soft);
+		box-shadow: inset 0 -2px 0 var(--sys-red);
 		border-radius: 3px;
 	}
 
@@ -1950,7 +1983,6 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		overflow-y: auto;
 		padding: 20px;
 		background: rgba(5, 6, 8, 0.72);
 		-webkit-backdrop-filter: blur(8px);
@@ -1960,8 +1992,8 @@
 	.modal-panel {
 		width: 100%;
 		max-width: 460px;
-		margin: auto;
-		overflow: visible;
+		max-height: calc(100dvh - 24px);
+		overflow-y: auto;
 		padding: clamp(18px, 2.5vw, 26px);
 		border-radius: var(--r-panel);
 		display: flex;
@@ -2089,45 +2121,17 @@
 		top: calc(100% + 6px);
 		left: 0;
 		right: 0;
-		z-index: 50;
+		z-index: 30;
 		border-radius: var(--r-row);
 		padding: 6px;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		background: rgba(18, 21, 28, 0.98);
-		border: 1px solid rgba(255, 255, 255, 0.12);
-		box-shadow:
-			0 18px 42px rgba(0, 0, 0, 0.68),
-			inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
-	}
-
-	.dropdown-menu.drop-up {
-		top: auto;
-		bottom: calc(100% + 6px);
 	}
 
 	.dropdown-menu.scrollable {
-		max-height: min(210px, 34dvh);
+		max-height: 220px;
 		overflow-y: auto;
-		scrollbar-width: thin;
-		scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
-	}
-
-	.dropdown-menu.scrollable::-webkit-scrollbar,
-	.records-list::-webkit-scrollbar {
-		width: 5px;
-	}
-
-	.dropdown-menu.scrollable::-webkit-scrollbar-track,
-	.records-list::-webkit-scrollbar-track {
-		background: transparent;
-	}
-
-	.dropdown-menu.scrollable::-webkit-scrollbar-thumb,
-	.records-list::-webkit-scrollbar-thumb {
-		background: rgba(255, 255, 255, 0.18);
-		border-radius: 999px;
 	}
 
 	.dropdown-item {
