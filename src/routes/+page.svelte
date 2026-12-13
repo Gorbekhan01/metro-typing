@@ -444,12 +444,42 @@
 			const typedChar = added[offset];
 			totalKeystrokes++;
 
-			if (
-				idx < targetStationName.length &&
-				normalizeChar(typedChar) === normalizeChar(targetStationName[idx] || '')
-			) {
+			if (idx >= targetStationName.length) {
+				errorBlocked = true;
+				blocked = true;
+				playErrorSound();
+				break;
+			}
+
+			const expectedChar = targetStationName[idx] || '';
+
+			if (expectedChar === '\u200C') {
+				// Accept explicit ZWNJ (Shift+Space) or standard Space for half-space
+				if (typedChar === '\u200C' || typedChar === ' ') {
+					correctKeystrokes++;
+					nextTyped += '\u200C';
+					errorBlocked = false;
+					continue;
+				}
+				// Or allow continuous typing by bridging ZWNJ when the next real character matches
+				let lookahead = idx;
+				while (lookahead < targetStationName.length && targetStationName[lookahead] === '\u200C') {
+					lookahead++;
+				}
+				if (
+					lookahead < targetStationName.length &&
+					normalizeChar(typedChar) === normalizeChar(targetStationName[lookahead] || '')
+				) {
+					correctKeystrokes++;
+					nextTyped += targetStationName.slice(idx, lookahead + 1);
+					errorBlocked = false;
+					continue;
+				}
+			}
+
+			if (normalizeChar(typedChar) === normalizeChar(expectedChar)) {
 				correctKeystrokes++;
-				nextTyped += targetStationName[idx];
+				nextTyped += expectedChar;
 				errorBlocked = false;
 			} else {
 				// Block progression on mistyped character and trigger error state + sound
