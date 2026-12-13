@@ -86,6 +86,18 @@
 	let timerInterval = $state(null);
 
 	/** @type {HTMLInputElement | null} */
+	let hiddenInputRef = $state(null);
+	/** @type {HTMLDivElement | null} */
+	let promptContainerRef = $state(null);
+	/** @type {HTMLDivElement | null} */
+	let promptCharsRef = $state(null);
+
+	let caretX = $state(0);
+	let caretY = $state(0);
+	let caretHeight = $state(36);
+	let caretVisible = $state(false);
+	let typingInputRef = $state<HTMLInputElement | null>(null);
+	let hiddenInputRef = $state<HTMLInputElement | null>(null);
 	let typingInputRef = $state(null);
 	/** @type {HTMLInputElement | null} */
 	let hiddenInputRef = $state(null);
@@ -99,18 +111,95 @@
 
 	let targetStationName = $derived(targetStation ? getStationName(targetStation) : '');
 
+	/** @param {string} ch */
+	function normalizeChar(ch) {
+		return ch
+			.replace(/\u064A/g, '\u06CC') // Arabic Yeh -> Persian Yeh
+			.replace(/\u0643/g, '\u06A9') // Arabic Kaf -> Persian Kaf
+			.toLowerCase();
+	}
+
+	/** @param {number} idx */
+	function getCharClass(idx) {
+	function getEnglishCharClass(_char: string, idx: number): string {
 	/** @param {string} _char @param {number} idx */
 	function getEnglishCharClass(_char, idx) {
 		if (idx >= typedText.length) return 'char-untyped';
-		let errorFound = false;
-		for (let i = 0; i <= idx; i++) {
-			if ((typedText[i] || '').toLowerCase() !== (targetStationName[i] || '').toLowerCase()) {
-				errorFound = true;
-				break;
+		const typedCh = normalizeChar(typedText[idx] || '');
+		const targetCh = normalizeChar(targetStationName[idx] || '');
+		return typedCh === targetCh ? 'char-correct' : 'char-error';
+	}
+
+	let extraChars = $derived(
+		typedText.length > targetStationName.length ? typedText.slice(targetStationName.length) : ''
+	);
+
+	function updateCaretPosition() {
+		if (!promptContainerRef || !promptCharsRef || gameFinished || showStartModal) {
+			caretVisible = false;
+			return;
+		}
+		const containerRect = promptContainerRef.getBoundingClientRect();
+		const isRtl = lang === 'fa';
+		const totalTarget = targetStationName.length;
+		const typedLen = typedText.length;
+
+		/** @type {HTMLElement | null} */
+		let targetEl = null;
+		let alignToEnd = false;
+
+		if (typedLen < totalTarget) {
+			targetEl = promptCharsRef.querySelector(`[data-char-idx="${typedLen}"]`);
+			alignToEnd = false;
+		} else if (extraChars.length > 0) {
+			targetEl = promptCharsRef.querySelector(`[data-extra-idx="${extraChars.length - 1}"]`);
+			alignToEnd = true;
+		} else if (totalTarget > 0) {
+			targetEl = promptCharsRef.querySelector(`[data-char-idx="${totalTarget - 1}"]`);
+			alignToEnd = true;
+		}
+
+		if (!targetEl) {
+			caretVisible = false;
+			return;
+		}
+
+		const textNode = targetEl.firstChild;
+		let rect = targetEl.getBoundingClientRect();
+		if (textNode && textNode.nodeType === Node.TEXT_NODE) {
+			const range = document.createRange();
+			range.selectNodeContents(textNode);
+			const rangeRect = range.getBoundingClientRect();
+			if (rangeRect.height > 0) {
+				rect = rangeRect;
 			}
 		}
-		return errorFound ? 'char-error' : 'char-correct';
+
+		const edgeX = isRtl
+			? alignToEnd
+				? rect.left
+				: rect.right
+			: alignToEnd
+				? rect.right
+				: rect.left;
+
+		caretX = edgeX - containerRect.left;
+		caretY = rect.top - containerRect.top;
+		caretHeight = Math.max(24, rect.height);
+		caretVisible = true;
 	}
+
+	$effect(() => {
+		// Recompute caret whenever typedText, targetStationName, lang, or game state changes
+		void typedText;
+		void targetStationName;
+		void lang;
+		void gameFinished;
+		void showStartModal;
+		tick().then(() => {
+			updateCaretPosition();
+		});
+	});
 
 	// Calculate progress percent based on direction
 	let progressPercent = $derived(
@@ -244,6 +333,8 @@
 		elapsedTime = 0;
 
 		tick().then(() => {
+			hiddenInputRef?.focus();
+			focusActiveInput();
 			if (lang === 'en') {
 				hiddenInputRef?.focus();
 			} else {
@@ -288,6 +379,7 @@
 
 		typedText = val;
 
+		if (normalizeChar(val.trim()) === normalizeChar(targetStationName.trim())) {
 		if (val.trim().toLowerCase() === targetStationName.trim().toLowerCase()) {
 			completedCharsCount += targetStationName.length;
 			const interchanges = getInterchangeLines(targetStationName, currentLine.id, lang);
@@ -348,6 +440,8 @@
 		typedText = '';
 		resumeClock();
 		await tick();
+		hiddenInputRef?.focus();
+		focusActiveInput();
 		if (lang === 'en') {
 			hiddenInputRef?.focus();
 		} else {
@@ -360,6 +454,8 @@
 		advanceStation();
 		resumeClock();
 		await tick();
+		hiddenInputRef?.focus();
+		focusActiveInput();
 		if (lang === 'en') {
 			hiddenInputRef?.focus();
 		} else {
@@ -373,6 +469,8 @@
 		advanceStation();
 		resumeClock();
 		await tick();
+		hiddenInputRef?.focus();
+		focusActiveInput();
 		if (lang === 'en') {
 			hiddenInputRef?.focus();
 		} else {
@@ -660,38 +758,44 @@
 		<!-- Typing Section -->
 		<div class="typing-section">
 			{#if !gameFinished && !showStartModal}
-				<div class="ghost-prompt-box">
+				<div
+					class="ghost-prompt-box"
+					onclick={() => hiddenInputRef?.focus()}
+					role="presentation"
+				>
 					<div class="ghost-label">{t.stationNameLabel}</div>
-					<div class="ghost-text-wrapper">
-						{#if lang === 'en'}
-							<div class="ghost-text-chars">
-								{#each targetStationName.split('') as char, idx (idx)}
-									<span class={getEnglishCharClass(char, idx)}>
-										{char}
-									</span>
-								{/each}
-							</div>
-							<input
-								bind:this={hiddenInputRef}
-								type="text"
-								value={typedText}
-								oninput={handleInput}
-								class="hidden-typing-input"
-								autocomplete="off"
-							/>
-						{:else}
-							<div class="ghost-text">{targetStationName}</div>
-							<input
-								bind:this={typingInputRef}
-								type="text"
-								value={typedText}
-								oninput={handleInput}
-								placeholder=""
-								class="typing-input-overlay"
-								class:error-input={isError}
-								autocomplete="off"
-							/>
+					<div
+						class="ghost-text-wrapper"
+						bind:this={promptContainerRef}
+						dir={lang === 'en' ? 'ltr' : 'rtl'}
+					>
+						<div class="ghost-text-chars" bind:this={promptCharsRef}>
+							{#each targetStationName.split('') as char, idx (idx)}<span
+									data-char-idx={idx}
+									class={getCharClass(idx)}>{char}</span
+								>{/each}{#each extraChars.split('') as extraChar, eIdx (eIdx)}<span
+									data-extra-idx={eIdx}
+									class="char-extra">{extraChar}</span
+								>{/each}
+						</div>
+						{#if caretVisible}
+							<span
+								class="fluid-caret"
+								style="transform: translate3d({caretX}px, {caretY}px, 0); height: {caretHeight}px;"
+								aria-hidden="true"
+							></span>
 						{/if}
+						<input
+							bind:this={hiddenInputRef}
+							type="text"
+							value={typedText}
+							oninput={handleInput}
+							class="hidden-typing-input"
+							autocomplete="off"
+							autocapitalize="off"
+							spellcheck="false"
+							aria-label={t.stationNameLabel}
+						/>
 					</div>
 				</div>
 			{:else if gameFinished}
@@ -1283,6 +1387,41 @@
 		font-weight: 600;
 		text-align: center;
 		user-select: none;
+		line-height: 1.5;
+		font-feature-settings: 'liga' 1, 'calt' 1;
+	}
+
+	.ghost-text-chars span {
+		display: inline;
+		font-weight: inherit;
+		font-family: inherit;
+		letter-spacing: 0;
+		transition: color 100ms ease, text-shadow 100ms ease;
+	}
+
+	.char-correct {
+		color: #a3e635;
+		opacity: 1;
+		text-shadow: 0 0 0.035em currentColor, 0 0 12px rgba(163, 230, 53, 0.25);
+	}
+
+	.char-error {
+		color: #ff4d4f;
+		opacity: 1;
+		background: rgba(255, 77, 79, 0.16);
+		border-radius: 3px;
+	}
+
+	.char-extra {
+		color: #ff6b6b;
+		opacity: 1;
+		background: rgba(255, 77, 79, 0.22);
+		border-radius: 3px;
+		text-decoration: line-through rgba(255, 77, 79, 0.7);
+	.trigger-text {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
 	}
 
 	.char-correct {
@@ -1300,6 +1439,40 @@
 		opacity: 0.25;
 	}
 
+	.fluid-caret {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 2.5px;
+		border-radius: 2px;
+		background: #a3e635;
+		box-shadow: 0 0 10px rgba(163, 230, 53, 0.65);
+		pointer-events: none;
+		transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
+		animation: caret-blink 1.05s ease-in-out infinite;
+	}
+
+	@keyframes caret-blink {
+		0%,
+		49% {
+			opacity: 1;
+		}
+		50%,
+		100% {
+			opacity: 0.25;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.fluid-caret {
+			transition: none;
+			animation: none;
+			opacity: 1;
+		}
+	}
+
+	.hidden-typing-input {
+	.dropdown-menu {
 	.hidden-typing-input {
 		position: absolute;
 		top: 0;
