@@ -164,67 +164,66 @@
 
 	const lineThemes: Record<number, ThemePalette> = {
 		1: {
-			tint: '#f43f5e',
-			tintHover: '#fb7185',
-			tintSoft: 'rgba(244, 63, 94, 0.15)',
-			tintGlow: 'rgba(244, 63, 94, 0.26)',
+			tint: '#e31e24',
+			tintHover: '#f04449',
+			tintSoft: 'rgba(227, 30, 36, 0.16)',
+			tintGlow: 'rgba(227, 30, 36, 0.28)',
 			onTint: '#ffffff',
-			ambientGlow: 'rgba(244, 63, 94, 0.11)'
+			ambientGlow: 'rgba(227, 30, 36, 0.12)'
 		},
 		2: {
-			tint: '#3b82f6',
-			tintHover: '#60a5fa',
-			tintSoft: 'rgba(59, 130, 246, 0.16)',
-			tintGlow: 'rgba(59, 130, 246, 0.26)',
+			tint: '#005eb8',
+			tintHover: '#2b7de0',
+			tintSoft: 'rgba(0, 94, 184, 0.18)',
+			tintGlow: 'rgba(0, 94, 184, 0.30)',
 			onTint: '#ffffff',
-			ambientGlow: 'rgba(59, 130, 246, 0.11)'
+			ambientGlow: 'rgba(0, 94, 184, 0.13)'
 		},
 		3: {
-			tint: '#38bdf8',
-			tintHover: '#7dd3fc',
-			tintSoft: 'rgba(56, 189, 248, 0.15)',
-			tintGlow: 'rgba(56, 189, 248, 0.25)',
-			onTint: '#041621',
-			ambientGlow: 'rgba(56, 189, 248, 0.11)'
+			tint: '#68c63f',
+			tintHover: '#84d85f',
+			tintSoft: 'rgba(104, 198, 63, 0.15)',
+			tintGlow: 'rgba(104, 198, 63, 0.26)',
+			onTint: '#061402',
+			ambientGlow: 'rgba(104, 198, 63, 0.11)'
 		},
 		4: {
-			tint: '#facc15',
-			tintHover: '#fde047',
-			tintSoft: 'rgba(250, 204, 21, 0.15)',
-			tintGlow: 'rgba(250, 204, 21, 0.24)',
-			onTint: '#171202',
-			ambientGlow: 'rgba(250, 204, 21, 0.10)'
+			tint: '#fbb03b',
+			tintHover: '#fcc364',
+			tintSoft: 'rgba(251, 176, 59, 0.16)',
+			tintGlow: 'rgba(251, 176, 59, 0.26)',
+			onTint: '#171002',
+			ambientGlow: 'rgba(251, 176, 59, 0.11)'
 		},
 		5: {
-			tint: '#22c55e',
-			tintHover: '#4ade80',
-			tintSoft: 'rgba(34, 197, 94, 0.15)',
-			tintGlow: 'rgba(34, 197, 94, 0.25)',
-			onTint: '#04160b',
-			ambientGlow: 'rgba(34, 197, 94, 0.11)'
+			tint: '#7ac943',
+			tintHover: '#94d864',
+			tintSoft: 'rgba(122, 201, 67, 0.15)',
+			tintGlow: 'rgba(122, 201, 67, 0.26)',
+			onTint: '#071402',
+			ambientGlow: 'rgba(122, 201, 67, 0.11)'
 		},
 		6: {
-			tint: '#f472b6',
-			tintHover: '#f9a8d4',
-			tintSoft: 'rgba(244, 114, 182, 0.15)',
-			tintGlow: 'rgba(244, 114, 182, 0.25)',
-			onTint: '#1f0614',
-			ambientGlow: 'rgba(244, 114, 182, 0.10)'
+			tint: '#9465bd',
+			tintHover: '#ac84cf',
+			tintSoft: 'rgba(148, 101, 189, 0.17)',
+			tintGlow: 'rgba(148, 101, 189, 0.28)',
+			onTint: '#ffffff',
+			ambientGlow: 'rgba(148, 101, 189, 0.12)'
 		},
 		7: {
-			tint: '#a855f7',
-			tintHover: '#c084fc',
-			tintSoft: 'rgba(168, 85, 247, 0.16)',
-			tintGlow: 'rgba(168, 85, 247, 0.26)',
-			onTint: '#ffffff',
-			ambientGlow: 'rgba(168, 85, 247, 0.11)'
+			tint: '#f37021',
+			tintHover: '#f78c4b',
+			tintSoft: 'rgba(243, 112, 33, 0.16)',
+			tintGlow: 'rgba(243, 112, 33, 0.27)',
+			onTint: '#170a02',
+			ambientGlow: 'rgba(243, 112, 33, 0.11)'
 		}
 	};
 
 	let activeTheme = $derived.by<ThemePalette>(() => {
 		if (isPaused) return pausedAmberTheme;
 		if (showStartModal) return lineThemes[selectedStartLine.id] ?? defaultLimeTheme;
-		if (gameFinished) return defaultLimeTheme;
 		return lineThemes[currentLine.id] ?? defaultLimeTheme;
 	});
 
@@ -240,6 +239,20 @@
 			.replace(/\u064A/g, '\u06CC') // Arabic Yeh -> Persian Yeh
 			.replace(/\u0643/g, '\u06A9') // Arabic Kaf -> Persian Kaf
 			.toLowerCase();
+	}
+
+	function expandLigatures(str: string): string {
+		return str.replace(/\uFDF2/g, '\u0627\u0644\u0644\u0647');
+	}
+
+	function pinInputCaretToEnd(): void {
+		if (!hiddenInputRef) return;
+		const len = hiddenInputRef.value.length;
+		try {
+			hiddenInputRef.setSelectionRange(len, len);
+		} catch {
+			// Ignore if input type does not support selection range
+		}
 	}
 
 	function getCharClass(idx: number): string {
@@ -514,7 +527,7 @@
 	function handleInput(e: Event): void {
 		if (gameFinished || showCollisionModal || showLineEndModal || isPaused) return;
 		const target = e.currentTarget as HTMLInputElement;
-		const val = target.value;
+		const val = expandLigatures(target.value);
 		const prevLen = typedText.length;
 
 		if (val.length > 0 && !timerStarted) {
@@ -525,10 +538,24 @@
 		if (val.length <= prevLen) {
 			errorBlocked = false;
 			typedText = val;
+			if (target.value !== val) {
+				target.value = val;
+			}
+			pinInputCaretToEnd();
 			return;
 		}
 
-		const added = val.slice(prevLen);
+		let added: string;
+		if (val.startsWith(typedText)) {
+			added = val.slice(prevLen);
+		} else {
+			let diffIdx = 0;
+			while (diffIdx < prevLen && val[diffIdx] === typedText[diffIdx]) {
+				diffIdx++;
+			}
+			added = val.slice(diffIdx, diffIdx + (val.length - prevLen));
+		}
+
 		let nextTyped = typedText;
 		let blocked = false;
 
@@ -587,6 +614,7 @@
 		if (blocked || target.value !== nextTyped) {
 			target.value = nextTyped;
 		}
+		pinInputCaretToEnd();
 
 		if (normalizeChar(nextTyped.trim()) === normalizeChar(targetStationName.trim())) {
 			completedCharsCount += targetStationName.length;
@@ -854,6 +882,9 @@
 									type="text"
 									value={typedText}
 									oninput={handleInput}
+									onfocus={pinInputCaretToEnd}
+									onclick={pinInputCaretToEnd}
+									onselect={pinInputCaretToEnd}
 									class="hidden-typing-input"
 									autocomplete="off"
 									autocapitalize="off"
@@ -943,11 +974,11 @@
 							<polyline
 								points={line.stations.map((s) => `${s.x},${s.y}`).join(' ')}
 								fill="none"
-								stroke={line.id === currentLine.id ? line.color : '#262932'}
-								stroke-width={line.id === currentLine.id ? '4.5' : '1.4'}
+								stroke={line.color}
+								stroke-width={line.id === currentLine.id ? '4.5' : '1.8'}
 								stroke-linecap="round"
 								stroke-linejoin="round"
-								opacity={line.id === currentLine.id ? '0.95' : '0.35'}
+								opacity={line.id === currentLine.id ? '0.95' : '0.38'}
 							/>
 						{/each}
 
@@ -1723,6 +1754,7 @@
 	.char-error {
 		color: var(--sys-red);
 		background: var(--sys-red-soft);
+		box-shadow: inset 0 -2px 0 var(--sys-red);
 		border-radius: 3px;
 	}
 
