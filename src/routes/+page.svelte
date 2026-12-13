@@ -78,9 +78,13 @@
 	let showLineEndModal = $state(false);
 
 	// Typing stats
-	let startTime = $state<number | null>(null);
-	let totalCharsTyped = $state(0);
-	let correctCharsTyped = $state(0);
+	/** @type {number | null} */
+	let startTime = $state(null);
+	let accumulatedMs = $state(0);
+	let timerStarted = $state(false);
+	let totalKeystrokes = $state(0);
+	let correctKeystrokes = $state(0);
+	let completedCharsCount = $state(0);
 	let elapsedTime = $state(0);
 	let timerInterval = $state<ReturnType<typeof setInterval> | null>(null);
 
@@ -118,12 +122,31 @@
 					100
 	);
 
+	let totalTypedChars = $derived(completedCharsCount + typedText.length);
+
+	let uncorrectedErrors = $derived.by(() => {
+		const minLen = Math.min(typedText.length, targetStationName.length);
+		let errors = Math.max(0, typedText.length - targetStationName.length);
+		for (let i = 0; i < minLen; i++) {
+			if ((typedText[i] || '').toLowerCase() !== (targetStationName[i] || '').toLowerCase()) {
+				errors++;
+			}
+		}
+		return errors;
+	});
+
+	let elapsedMinutes = $derived(elapsedTime > 0 ? elapsedTime / 60 : 0);
+	let rawWpmExact = $derived(elapsedMinutes > 0 ? totalTypedChars / 5 / elapsedMinutes : 0);
+	let rawWpm = $derived(Math.round(rawWpmExact));
 	let wpm = $derived(
-		elapsedTime > 0 ? Math.round(correctCharsTyped / 5 / (elapsedTime / 60)) : 0
+		elapsedMinutes > 0
+			? Math.round(Math.max(0, rawWpmExact - uncorrectedErrors / elapsedMinutes))
+			: 0
 	);
 	let accuracy = $derived(
-		totalCharsTyped > 0 ? Math.round((correctCharsTyped / totalCharsTyped) * 100) : 100
+		totalKeystrokes > 0 ? Math.round((correctKeystrokes / totalKeystrokes) * 100) : 100
 	);
+	let incorrectKeystrokes = $derived(Math.max(0, totalKeystrokes - correctKeystrokes));
 
 	let isError = $derived(
 		typedText.length > 0 && !targetStationName.toLowerCase().startsWith(typedText.toLowerCase())
@@ -137,39 +160,46 @@
 		selectedStartLine.stations[selectedStartStationIndex] || selectedStartLine.stations[0]
 	);
 
-	let hasOpenModal = $derived(
-		showStartModal || showRecordsModal || showCollisionModal || showLineEndModal || isPaused
-	);
-
-	$effect(() => {
-		if (typeof document !== 'undefined') {
-			document.body.style.overflow = hasOpenModal ? 'hidden' : '';
-		}
-		return () => {
-			if (typeof document !== 'undefined') {
-				document.body.style.overflow = '';
-			}
-		};
-	});
-
-	function handleWindowKeydown(e: KeyboardEvent): void {
-		if (e.key !== 'Escape') return;
-		if (isLineDropdownOpen || isStationDropdownOpen) {
-			isLineDropdownOpen = false;
-			isStationDropdownOpen = false;
-			return;
-		}
-		if (showRecordsModal) {
-			showRecordsModal = false;
-			return;
-		}
-		if (isPaused) {
-			togglePause();
+	function stopTimerInterval() {
+		if (timerInterval) {
+			clearInterval(timerInterval);
+			timerInterval = null;
 		}
 	}
 
-	function resetGame(): void {
-		if (timerInterval) clearInterval(timerInterval);
+	function pauseClock() {
+		if (timerStarted && startTime !== null) {
+			accumulatedMs += Date.now() - startTime;
+			startTime = null;
+			elapsedTime = Math.floor(accumulatedMs / 1000);
+		}
+	}
+
+	function resumeClock() {
+		if (timerStarted && startTime === null && !gameFinished && !isPaused) {
+			startTime = Date.now();
+		}
+	}
+
+	function ensureTimerStarted() {
+		if (timerStarted) return;
+		timerStarted = true;
+		accumulatedMs = 0;
+		startTime = Date.now();
+		stopTimerInterval();
+		timerInterval = setInterval(() => {
+			if (!timerStarted || gameFinished || showCollisionModal || showLineEndModal || isPaused) {
+				return;
+			}
+			if (startTime !== null) {
+				const totalMs = accumulatedMs + (Date.now() - startTime);
+				elapsedTime = Math.floor(totalMs / 1000);
+			}
+		}, 250);
+	}
+
+	function resetGame() {
+		stopTimerInterval();
 		showStartModal = true;
 		showRecordsModal = false;
 		showLineEndModal = false;
@@ -177,9 +207,13 @@
 		gameFinished = false;
 		typedText = '';
 		isPaused = false;
+		timerStarted = false;
+		startTime = null;
+		accumulatedMs = 0;
 		elapsedTime = 0;
-		totalCharsTyped = 0;
-		correctCharsTyped = 0;
+		totalKeystrokes = 0;
+		correctKeystrokes = 0;
+		completedCharsCount = 0;
 	}
 
 	function openRecordsModal(): void {
@@ -196,15 +230,8 @@
 		resetGame();
 	}
 
-	function focusActiveInput(): void {
-		if (lang === 'en') {
-			hiddenInputRef?.focus();
-		} else {
-			typingInputRef?.focus();
-		}
-	}
-
-	function startJourney(): void {
+	function startJourney() {
+		stopTimerInterval();
 		currentLineIndex = selectedStartLineIndex;
 		currentIndex = selectedStartStationIndex;
 		direction = 1;
@@ -213,48 +240,60 @@
 		isPaused = false;
 		showStartModal = false;
 		showLineEndModal = false;
-		isLineDropdownOpen = false;
-		isStationDropdownOpen = false;
-		startTime = Date.now();
-		totalCharsTyped = 0;
-		correctCharsTyped = 0;
+		timerStarted = false;
+		startTime = null;
+		accumulatedMs = 0;
+		totalKeystrokes = 0;
+		correctKeystrokes = 0;
+		completedCharsCount = 0;
 		elapsedTime = 0;
-
-		if (timerInterval) clearInterval(timerInterval);
-		timerInterval = setInterval(() => {
-			if (startTime && !gameFinished && !showCollisionModal && !showLineEndModal && !isPaused) {
-				elapsedTime = Math.floor((Date.now() - startTime) / 1000);
-			}
-		}, 1000);
 
 		tick().then(() => {
 			focusActiveInput();
 		});
 	}
 
-	function togglePause(): void {
-		isPaused = !isPaused;
+	function togglePause() {
 		if (!isPaused) {
-			tick().then(() => focusActiveInput());
+			pauseClock();
+			isPaused = true;
+		} else {
+			isPaused = false;
+			resumeClock();
 		}
 	}
 
 	function handleInput(e: Event): void {
 		if (gameFinished || showCollisionModal || showLineEndModal || isPaused) return;
-		const target = e.currentTarget as HTMLInputElement;
-		const val = target.value;
-		totalCharsTyped++;
+		const val = e.target.value;
+		const prevLen = typedText.length;
 
-		if (targetStationName.toLowerCase().startsWith(val.toLowerCase())) {
-			correctCharsTyped++;
+		if (val.length > 0 && !timerStarted) {
+			ensureTimerStarted();
+		}
+
+		if (val.length > prevLen) {
+			const added = val.slice(prevLen);
+			for (let offset = 0; offset < added.length; offset++) {
+				const idx = prevLen + offset;
+				totalKeystrokes++;
+				if (
+					idx < targetStationName.length &&
+					added[offset].toLowerCase() === (targetStationName[idx] || '').toLowerCase()
+				) {
+					correctKeystrokes++;
+				}
+			}
 		}
 
 		typedText = val;
 
 		if (val.trim().toLowerCase() === targetStationName.trim().toLowerCase()) {
+			completedCharsCount += targetStationName.length;
 			const interchanges = getInterchangeLines(targetStationName, currentLine.id, lang);
 
 			if (interchanges.length > 0) {
+				pauseClock();
 				pendingStationName = targetStationName;
 				interchangeOptions = interchanges;
 				showCollisionModal = true;
@@ -272,6 +311,7 @@
 			currentIndex = nextIndex;
 			typedText = '';
 		} else {
+			pauseClock();
 			showLineEndModal = true;
 			typedText = '';
 		}
@@ -305,29 +345,33 @@
 		}
 		showCollisionModal = false;
 		typedText = '';
+		resumeClock();
 		await tick();
 		focusActiveInput();
 	}
 
 	async function continueSameLine(): Promise<void> {
 		showCollisionModal = false;
-		await advanceStation();
+		advanceStation();
+		resumeClock();
 		await tick();
 		focusActiveInput();
 	}
 
 	async function reverseDirectionAndContinue(): Promise<void> {
 		showLineEndModal = false;
-		direction = direction === 1 ? -1 : 1;
-		await advanceStation();
+		direction = direction * -1;
+		advanceStation();
+		resumeClock();
 		await tick();
 		focusActiveInput();
 	}
 
-	function finishCourse(): void {
+	function finishCourse() {
+		pauseClock();
 		showLineEndModal = false;
 		gameFinished = true;
-		if (timerInterval) clearInterval(timerInterval);
+		stopTimerInterval();
 
 		if (typeof window !== 'undefined') {
 			const record: TypingRecord = {
@@ -896,18 +940,83 @@
 
 	<!-- Pause Overlay -->
 	{#if isPaused}
-		<div class="modal-overlay" transition:fade={{ duration: 160 }}>
-			<div
-				class="modal-panel pause-modal glass glass-text"
-				data-refract
-				use:refract
-				transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
-				role="dialog"
-				aria-modal="true"
-			>
-				<div class="modal-header">
-					<h2>{t.pausedTitle}</h2>
-					<p>{t.pausedDesc}</p>
+		<div class="modal-overlay" transition:fade>
+			<div class="modal-content pause-modal">
+				<h2>{t.pausedTitle}</h2>
+				<p>{t.pausedDesc}</p>
+				<button class="modal-start-btn" onclick={togglePause}>{t.resume}</button>
+			</div>
+		</div>
+	{/if}
+
+	<div class="main-workspace">
+		<!-- Typing Section -->
+		<div class="typing-section">
+			{#if !gameFinished && !showStartModal}
+				<div class="ghost-prompt-box">
+					<div class="ghost-label">{t.stationNameLabel}</div>
+					<div class="ghost-text-wrapper">
+						{#if lang === 'en'}
+							<div class="ghost-text-chars">
+								{#each targetStationName.split('') as char, idx (idx)}
+									<span class={getEnglishCharClass(char, idx)}>
+										{char}
+									</span>
+								{/each}
+							</div>
+							<input
+								bind:this={hiddenInputRef}
+								type="text"
+								value={typedText}
+								oninput={handleInput}
+								class="hidden-typing-input"
+								autocomplete="off"
+							/>
+						{:else}
+							<div class="ghost-text">{targetStationName}</div>
+							<input
+								bind:this={typingInputRef}
+								type="text"
+								value={typedText}
+								oninput={handleInput}
+								placeholder=""
+								class="typing-input-overlay"
+								class:error-input={isError}
+								autocomplete="off"
+							/>
+						{/if}
+					</div>
+				</div>
+			{:else if gameFinished}
+				<div class="finish-screen" transition:fade>
+					<h2>{t.congrats}</h2>
+					<div class="summary-grid">
+						<div class="summary-card primary">
+							<span class="summary-label">Net WPM</span>
+							<strong class="summary-value">{wpm}</strong>
+						</div>
+						<div class="summary-card">
+							<span class="summary-label">Raw WPM</span>
+							<strong class="summary-value">{rawWpm}</strong>
+						</div>
+						<div class="summary-card">
+							<span class="summary-label">{t.accuracy}</span>
+							<strong class="summary-value">{accuracy}%</strong>
+						</div>
+						<div class="summary-card">
+							<span class="summary-label">{t.time}</span>
+							<strong class="summary-value">{elapsedTime}s</strong>
+						</div>
+					</div>
+					<div class="char-breakdown">
+						<span>کاراکترها (صحیح / غلط / کل):</span>
+						<strong class="breakdown-nums">
+							<span class="bd-correct">{correctKeystrokes}</span> /
+							<span class="bd-error">{incorrectKeystrokes}</span> /
+							<span>{totalKeystrokes}</span>
+						</strong>
+					</div>
+					<button onclick={resetGame} class="glass-restart-btn">{t.restart}</button>
 				</div>
 				<button
 					type="button"
@@ -1664,10 +1773,112 @@
 		background: rgba(255, 255, 255, 0.08);
 	}
 
-	.dropdown-item.selected {
-		background: var(--tint-soft);
-		color: var(--tint);
-		font-weight: 600;
+	.finish-screen {
+		text-align: center;
+		background: #14161c;
+		box-shadow:
+			0 0 0 1px rgba(255, 255, 255, 0.08),
+			0 16px 40px rgba(0, 0, 0, 0.45);
+		padding: 32px 28px;
+		border-radius: 18px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 20px;
+	}
+	.finish-screen h2 {
+		color: #a3e635;
+		margin: 0;
+		font-size: 1.65rem;
+	}
+	.summary-grid {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(100px, 1fr));
+		gap: 12px;
+		width: 100%;
+	}
+	.summary-card {
+		background: #1b1e26;
+		border: 1px solid rgba(255, 255, 255, 0.07);
+		border-radius: 12px;
+		padding: 14px 10px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		font-variant-numeric: tabular-nums;
+	}
+	.summary-card.primary {
+		border-color: rgba(163, 230, 53, 0.35);
+		background: rgba(163, 230, 53, 0.08);
+	}
+	.summary-label {
+		font-size: 0.8rem;
+		color: #9ca3af;
+	}
+	.summary-value {
+		font-size: 1.55rem;
+		color: #f4f5f7;
+	}
+	.summary-card.primary .summary-value {
+		color: #a3e635;
+	}
+	.char-breakdown {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		font-size: 0.92rem;
+		color: #9ca3af;
+		font-variant-numeric: tabular-nums;
+	}
+	.bd-correct {
+		color: #a3e635;
+	}
+	.bd-error {
+		color: #ff4d4f;
+	}
+	.glass-restart-btn {
+		position: relative;
+		min-height: 44px;
+		padding: 10px 26px;
+		border-radius: 12px;
+		border: 0;
+		background: rgba(163, 230, 53, 0.88);
+		color: #091102;
+		font-family: inherit;
+		font-size: 0.98rem;
+		font-weight: 700;
+		cursor: pointer;
+		-webkit-backdrop-filter: blur(20px) saturate(160%);
+		backdrop-filter: blur(20px) saturate(160%);
+		box-shadow:
+			inset 0 1px 0 rgba(255, 255, 255, 0.55),
+			0 8px 24px rgba(163, 230, 53, 0.28);
+		transition:
+			transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+			background 150ms ease;
+	}
+	.glass-restart-btn:hover {
+		background: rgba(190, 242, 100, 0.95);
+	}
+	.glass-restart-btn:active {
+		transform: scale(0.96);
+	}
+	@media (max-width: 600px) {
+		.summary-grid {
+			grid-template-columns: repeat(2, 1fr);
+		}
+	}
+
+	.restart-btn {
+		padding: 12px 32px;
+		background: #ffffff;
+		color: #000000;
+		border: none;
+		border-radius: 6px;
+		font-size: 1.1rem;
+		font-weight: 500;
+		cursor: pointer;
+		font-family: inherit;
 	}
 
 	.modal-cta {
