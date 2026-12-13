@@ -67,6 +67,10 @@
 	let showRecordsModal = $state(false);
 	let storedRecords = $state<TypingRecord[]>([]);
 
+	// Custom dropdown open states
+	let isLineDropdownOpen = $state(false);
+	let isStationDropdownOpen = $state(false);
+
 	// Line collision / interchange popup state
 	let showCollisionModal = $state(false);
 	let interchangeOptions = $state<MetroLine[]>([]);
@@ -232,13 +236,22 @@
 
 	function normalizeChar(ch: string): string {
 		return ch
+			.normalize('NFKC')
 			.replace(/\u064A/g, '\u06CC') // Arabic Yeh -> Persian Yeh
+			.replace(/\u0649/g, '\u06CC') // Alef Maksura -> Persian Yeh
 			.replace(/\u0643/g, '\u06A9') // Arabic Kaf -> Persian Kaf
+			.replace(/\u0629/g, '\u0647') // Teh Marbuta -> Heh
+			.replace(/\u06C0/g, '\u0647') // Heh with Yeh above -> Heh
+			.replace(/[\u0623\u0625]/g, '\u0627') // Alef with Hamza -> Alef
 			.toLowerCase();
 	}
 
 	function expandLigatures(str: string): string {
-		return str.replace(/\uFDF2/g, '\u0627\u0644\u0644\u0647');
+		return str.normalize('NFKC').replace(/[\u0651\u0670]/g, '');
+	}
+
+	function normalizeForCompletion(str: string): string {
+		return normalizeChar(str).replace(/\u200C/g, '').trim();
 	}
 
 	function pinInputCaretToEnd(): void {
@@ -379,6 +392,40 @@
 		selectedStartLine.stations[selectedStartStationIndex] || selectedStartLine.stations[0]
 	);
 
+	function getStationLabelPos(
+		station: MetroStation,
+		idx: number
+	): { x: number; y: number; anchor: 'start' | 'middle' | 'end' } {
+		if (idx === currentIndex) {
+			return { x: station.x, y: station.y - 10, anchor: 'middle' };
+		}
+		const active = targetStation;
+		if (!active) {
+			return { x: station.x, y: station.y + 11, anchor: 'middle' };
+		}
+		const dx = station.x - active.x;
+		const dy = station.y - active.y;
+		if (Math.abs(dy) >= Math.abs(dx)) {
+			// Vertical segment: stagger left and right so labels never collide with the line or active label
+			return idx < currentIndex
+				? { x: station.x + 7, y: station.y + 1.5, anchor: 'start' }
+				: { x: station.x - 7, y: station.y + 1.5, anchor: 'end' };
+		}
+		// Horizontal segment: place adjacent labels below the dot, away from the active label above
+		return { x: station.x, y: station.y + 11, anchor: 'middle' };
+	}
+
+	let visibleMapStations = $derived.by(() => {
+		const items: Array<{ station: MetroStation; idx: number }> = [];
+		currentLine.stations.forEach((station, idx) => {
+			if (Math.abs(idx - currentIndex) <= 1) {
+				items.push({ station, idx });
+			}
+		});
+		// Render active station last so its label always sits on top
+		return items.sort((a, b) => (a.idx === currentIndex ? 1 : b.idx === currentIndex ? -1 : a.idx - b.idx));
+	});
+
 	let hasOpenModal = $derived(
 		showStartModal || showRecordsModal || showCollisionModal || showLineEndModal || isPaused
 	);
@@ -396,6 +443,11 @@
 
 	function handleWindowKeydown(e: KeyboardEvent): void {
 		if (e.key !== 'Escape') return;
+		if (isLineDropdownOpen || isStationDropdownOpen) {
+			isLineDropdownOpen = false;
+			isStationDropdownOpen = false;
+			return;
+		}
 		if (showRecordsModal) {
 			showRecordsModal = false;
 			return;
@@ -489,6 +541,8 @@
 		isPaused = false;
 		showStartModal = false;
 		showLineEndModal = false;
+		isLineDropdownOpen = false;
+		isStationDropdownOpen = false;
 		timerStarted = false;
 		startTime = null;
 		accumulatedMs = 0;
@@ -605,7 +659,7 @@
 		}
 		pinInputCaretToEnd();
 
-		if (normalizeChar(nextTyped.trim()) === normalizeChar(targetStationName.trim())) {
+		if (normalizeForCompletion(nextTyped) === normalizeForCompletion(targetStationName)) {
 			completedCharsCount += targetStationName.length;
 			const interchanges = getInterchangeLines(targetStationName, currentLine.id, lang);
 
@@ -615,10 +669,12 @@
 				interchangeOptions = interchanges;
 				showCollisionModal = true;
 				typedText = '';
+				target.value = '';
 				errorBlocked = false;
 				return;
 			}
 
+			target.value = '';
 			advanceStation();
 		}
 	}
@@ -971,32 +1027,32 @@
 							/>
 						{/each}
 
-						{#each currentLine.stations as station, i (i)}
-							{#if Math.abs(i - currentIndex) <= 1}
-								<g class="station-group">
-									<circle
-										cx={station.x}
-										cy={station.y}
-										r={i === currentIndex ? 5.5 : 3.2}
-										fill={i === currentIndex
-											? activeTheme.tint
-											: i < currentIndex
-												? currentLine.color
-												: '#525866'}
-										stroke={i === currentIndex ? '#0A0B0E' : '#12141A'}
-										stroke-width="1.5"
-									/>
-									<text
-										x={station.x + 6}
-										y={station.y + 2}
-										class="station-name"
-										class:active-name={i === currentIndex}
-										class:passed-name={i < currentIndex}
-									>
-										{getStationName(station)}
-									</text>
-								</g>
-							{/if}
+						{#each visibleMapStations as { station, idx: i } (i)}
+							{@const labelPos = getStationLabelPos(station, i)}
+							<g class="station-group">
+								<circle
+									cx={station.x}
+									cy={station.y}
+									r={i === currentIndex ? 5.5 : 3.2}
+									fill={i === currentIndex
+										? activeTheme.tint
+										: i < currentIndex
+											? currentLine.color
+											: '#6b7280'}
+									stroke={i === currentIndex ? '#0A0B0E' : '#12141A'}
+									stroke-width="1.5"
+								/>
+								<text
+									x={labelPos.x}
+									y={labelPos.y}
+									text-anchor={labelPos.anchor}
+									class="station-name"
+									class:active-name={i === currentIndex}
+									class:passed-name={i < currentIndex}
+								>
+									{getStationName(station)}
+								</text>
+							</g>
 						{/each}
 
 						{#if !gameFinished && targetStation}
@@ -1018,7 +1074,17 @@
 
 	<!-- Start / Language & Route Selection Modal (Liquid Glass Panel) -->
 	{#if showStartModal}
-		<div class="modal-overlay" transition:fade={{ duration: 160 }}>
+		<div
+			class="modal-overlay"
+			transition:fade={{ duration: 160 }}
+			onclick={(e) => {
+				if (e.target === e.currentTarget) {
+					isLineDropdownOpen = false;
+					isStationDropdownOpen = false;
+				}
+			}}
+			role="presentation"
+		>
 			<div
 				class="modal-panel glass glass-text"
 				data-refract
@@ -1027,6 +1093,7 @@
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="start-modal-title"
+				tabindex="-1"
 			>
 				<div class="modal-header">
 					<h2 id="start-modal-title">{t.selectStartTitle}</h2>
@@ -1060,42 +1127,79 @@
 				</div>
 
 				<div class="modal-form-group">
-					<label class="form-label" for="line-select">{t.selectLineLabel}</label>
-					<div class="select-wrap">
-						<span class="color-indicator select-dot" style="background: {selectedStartLine.color}"></span>
-						<select
-							id="line-select"
-							class="native-select has-dot"
-							value={selectedStartLineIndex}
-							onchange={(e) => {
-								selectedStartLineIndex = Number((e.currentTarget as HTMLSelectElement).value);
-								selectedStartStationIndex = 0;
+					<label class="form-label" for="line-dropdown-trigger">{t.selectLineLabel}</label>
+					<div class="custom-dropdown">
+						<button
+							id="line-dropdown-trigger"
+							type="button"
+							class="dropdown-trigger lg-pressable"
+							onclick={() => {
+								isLineDropdownOpen = !isLineDropdownOpen;
+								isStationDropdownOpen = false;
 							}}
 						>
-							{#each metroLines as line, i (line.id)}
-								<option value={i}>{getLineName(line)}</option>
-							{/each}
-						</select>
-						<span class="select-chevron" aria-hidden="true">▾</span>
+							<span class="trigger-text">
+								<span class="color-indicator" style="background: {selectedStartLine.color}"></span>
+								{getLineName(selectedStartLine)}
+							</span>
+							<span class="chevron" class:open={isLineDropdownOpen}>▾</span>
+						</button>
+
+						{#if isLineDropdownOpen}
+							<div class="dropdown-menu scrollable" transition:fade={{ duration: 130 }}>
+								{#each metroLines as line, i (line.id)}
+									<button
+										type="button"
+										class="dropdown-item"
+										class:selected={i === selectedStartLineIndex}
+										onclick={() => {
+											selectedStartLineIndex = i;
+											selectedStartStationIndex = 0;
+											isLineDropdownOpen = false;
+										}}
+									>
+										<span class="color-indicator" style="background: {line.color}"></span>
+										<span>{getLineName(line)}</span>
+									</button>
+								{/each}
+							</div>
+						{/if}
 					</div>
 				</div>
 
 				<div class="modal-form-group">
-					<label class="form-label" for="station-select">{t.selectStationLabel}</label>
-					<div class="select-wrap">
-						<select
-							id="station-select"
-							class="native-select"
-							value={selectedStartStationIndex}
-							onchange={(e) => {
-								selectedStartStationIndex = Number((e.currentTarget as HTMLSelectElement).value);
+					<label class="form-label" for="station-dropdown-trigger">{t.selectStationLabel}</label>
+					<div class="custom-dropdown">
+						<button
+							id="station-dropdown-trigger"
+							type="button"
+							class="dropdown-trigger lg-pressable"
+							onclick={() => {
+								isStationDropdownOpen = !isStationDropdownOpen;
+								isLineDropdownOpen = false;
 							}}
 						>
-							{#each selectedStartLine.stations as station, i (i)}
-								<option value={i}>{getStationName(station)}</option>
-							{/each}
-						</select>
-						<span class="select-chevron" aria-hidden="true">▾</span>
+							<span class="trigger-text">{getStationName(selectedStartStation)}</span>
+							<span class="chevron" class:open={isStationDropdownOpen}>▾</span>
+						</button>
+
+						{#if isStationDropdownOpen}
+							<div class="dropdown-menu scrollable drop-up" transition:fade={{ duration: 130 }}>
+								{#each selectedStartLine.stations as station, i (i)}
+									<button
+										type="button"
+										class="dropdown-item"
+										class:selected={i === selectedStartStationIndex}
+										onclick={() => {
+											selectedStartStationIndex = i;
+											isStationDropdownOpen = false;
+										}}
+									>
+										{getStationName(station)}
+									</button>
+								{/each}
+							</div>
+						{/if}
 					</div>
 				</div>
 
@@ -1885,19 +1989,23 @@
 
 	.station-name {
 		font-family: var(--font);
-		font-size: 4.4px;
-		fill: #8f96a3;
-		font-weight: 500;
+		font-size: 5.2px;
+		fill: #cbd5e1;
+		font-weight: 600;
+		paint-order: stroke fill;
+		stroke: #0a0b0e;
+		stroke-width: 2.2px;
+		stroke-linejoin: round;
 	}
 
 	.station-name.active-name {
-		fill: #f4f5f7;
+		fill: #ffffff;
 		font-weight: 700;
-		font-size: 5.2px;
+		font-size: 6.5px;
 	}
 
 	.station-name.passed-name {
-		fill: #59606e;
+		fill: #94a3b8;
 	}
 
 	.pulse-ring {
@@ -2012,55 +2120,36 @@
 		box-shadow: 0 4px 12px var(--tint-glow);
 	}
 
-	.select-wrap {
+	.custom-dropdown {
 		position: relative;
-		display: flex;
-		align-items: center;
 	}
 
-	.native-select {
+	.dropdown-trigger {
 		width: 100%;
 		min-height: 44px;
-		padding: 10px 14px 10px 36px;
+		padding: 10px 14px;
 		border-radius: var(--r-ctrl);
 		border: 0.5px solid var(--separator);
-		background: rgba(10, 11, 14, 0.72);
+		background: rgba(10, 11, 14, 0.55);
 		color: var(--label);
 		font-family: var(--font);
 		font-size: var(--t-subhead);
 		font-weight: 500;
-		appearance: none;
-		-webkit-appearance: none;
-		color-scheme: dark;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
 		cursor: pointer;
 		transition: border-color var(--dur-fast) var(--ease-out);
 	}
 
-	.native-select.has-dot {
-		padding-right: 34px;
-	}
-
-	.native-select:hover {
+	.dropdown-trigger:hover {
 		border-color: rgba(255, 255, 255, 0.24);
 	}
 
-	.native-select option {
-		background: #14171f;
-		color: #f4f5f7;
-	}
-
-	.select-dot {
-		position: absolute;
-		right: 14px;
-		pointer-events: none;
-	}
-
-	.select-chevron {
-		position: absolute;
-		left: 14px;
-		font-size: 12px;
-		color: var(--label-2);
-		pointer-events: none;
+	.trigger-text {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
 	}
 
 	.color-indicator {
@@ -2068,6 +2157,90 @@
 		height: 10px;
 		border-radius: 50%;
 		flex: none;
+	}
+
+	.chevron {
+		font-size: 12px;
+		color: var(--label-2);
+		transition: transform var(--dur-fast) var(--ease-out);
+	}
+
+	.chevron.open {
+		transform: rotate(180deg);
+	}
+
+	.dropdown-menu {
+		position: absolute;
+		top: calc(100% + 6px);
+		left: 0;
+		right: 0;
+		z-index: 60;
+		border-radius: var(--r-row);
+		padding: 6px;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		background: rgba(16, 19, 26, 0.97);
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		box-shadow:
+			0 20px 48px rgba(0, 0, 0, 0.72),
+			inset 0 0.5px 0 rgba(255, 255, 255, 0.2);
+	}
+
+	.dropdown-menu.drop-up {
+		top: auto;
+		bottom: calc(100% + 6px);
+	}
+
+	.dropdown-menu.scrollable {
+		max-height: min(210px, 34dvh);
+		overflow-y: auto;
+		scrollbar-width: thin;
+		scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+	}
+
+	.dropdown-menu.scrollable::-webkit-scrollbar,
+	.records-list::-webkit-scrollbar {
+		width: 5px;
+	}
+
+	.dropdown-menu.scrollable::-webkit-scrollbar-track,
+	.records-list::-webkit-scrollbar-track {
+		background: transparent;
+	}
+
+	.dropdown-menu.scrollable::-webkit-scrollbar-thumb,
+	.records-list::-webkit-scrollbar-thumb {
+		background: rgba(255, 255, 255, 0.2);
+		border-radius: 999px;
+	}
+
+	.dropdown-item {
+		width: 100%;
+		min-height: 38px;
+		padding: 8px 12px;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--label);
+		font-family: var(--font);
+		font-size: var(--t-footnote);
+		text-align: right;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		cursor: pointer;
+		transition: background var(--dur-fast) var(--ease-out);
+	}
+
+	.dropdown-item:hover {
+		background: rgba(255, 255, 255, 0.08);
+	}
+
+	.dropdown-item.selected {
+		background: var(--tint-soft);
+		color: var(--tint);
+		font-weight: 600;
 	}
 
 	.modal-cta {
