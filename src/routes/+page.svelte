@@ -1060,7 +1060,7 @@
 
 						{#if isLineDropdownOpen}
 							<div
-								class="dropdown-menu glass glass-text"
+								class="dropdown-menu scrollable"
 								transition:fade={{ duration: 130 }}
 							>
 								{#each metroLines as line, i (line.id)}
@@ -1101,7 +1101,7 @@
 
 						{#if isStationDropdownOpen}
 							<div
-								class="dropdown-menu scrollable glass glass-text"
+								class="dropdown-menu scrollable drop-up"
 								transition:fade={{ duration: 130 }}
 							>
 								{#each selectedStartLine.stations as station, i (i)}
@@ -1950,6 +1950,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		overflow-y: auto;
 		padding: 20px;
 		background: rgba(5, 6, 8, 0.72);
 		-webkit-backdrop-filter: blur(8px);
@@ -1959,8 +1960,8 @@
 	.modal-panel {
 		width: 100%;
 		max-width: 460px;
-		max-height: calc(100dvh - 24px);
-		overflow-y: auto;
+		margin: auto;
+		overflow: visible;
 		padding: clamp(18px, 2.5vw, 26px);
 		border-radius: var(--r-panel);
 		display: flex;
@@ -2088,17 +2089,45 @@
 		top: calc(100% + 6px);
 		left: 0;
 		right: 0;
-		z-index: 30;
+		z-index: 50;
 		border-radius: var(--r-row);
 		padding: 6px;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
+		background: rgba(18, 21, 28, 0.98);
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		box-shadow:
+			0 18px 42px rgba(0, 0, 0, 0.68),
+			inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
+	}
+
+	.dropdown-menu.drop-up {
+		top: auto;
+		bottom: calc(100% + 6px);
 	}
 
 	.dropdown-menu.scrollable {
-		max-height: 220px;
+		max-height: min(210px, 34dvh);
 		overflow-y: auto;
+		scrollbar-width: thin;
+		scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+	}
+
+	.dropdown-menu.scrollable::-webkit-scrollbar,
+	.records-list::-webkit-scrollbar {
+		width: 5px;
+	}
+
+	.dropdown-menu.scrollable::-webkit-scrollbar-track,
+	.records-list::-webkit-scrollbar-track {
+		background: transparent;
+	}
+
+	.dropdown-menu.scrollable::-webkit-scrollbar-thumb,
+	.records-list::-webkit-scrollbar-thumb {
+		background: rgba(255, 255, 255, 0.18);
+		border-radius: 999px;
 	}
 
 	.dropdown-item {
