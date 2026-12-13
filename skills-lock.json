@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "apple-liquid-glass": {
+      "commit": "8cf508b2e5474c80d4ad6a649186f505b8548307",
+      "computedHash": "fd7cb7227f93f4703ae9a3104adc675a7eae9e3fdd4c0e42771f42c6cf041295",
+      "skillPath": "SKILL.md",
+      "source": "xenitV1/liquid-glass-skill",
+      "sourceType": "github"
+    },
+    "oil-motion-effect": {
+      "commit": "6abfc516d622e4f81ffb1a894cd004e70fc1f2ec",
+      "computedHash": "a565f02dc10b2bef92a18ab805c58f1f7ca61a5d925359f96afcc6b72034b4de",
+      "skillPath": "skills/oil-motion-effect/SKILL.md",
+      "source": "oil-oil/oil-ui",
+      "sourceType": "github"
+    },
+    "oil-ui": {
+      "commit": "6abfc516d622e4f81ffb1a894cd004e70fc1f2ec",
+      "computedHash": "f6577984e87ab1cd2bdaa8178b683a326501e5cd33b438f2ac6784e62924e150",
+      "skillPath": "SKILL.md",
+      "source": "oil-oil/oil-ui",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
