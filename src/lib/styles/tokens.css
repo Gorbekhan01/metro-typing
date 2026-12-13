@@ -1,111 +1,86 @@
 /* ============================================================================
-   Apple Liquid Glass — adapted token layer and primitives for Metro Typing
+   Svelte 5 Soft-Bento & Mesh Telemetry Design Tokens
    ========================================================================== */
 
-:root,
-:root[data-theme='dark'],
-:root.dark {
-	/* --- ground and surfaces: deep dark matte + elevated charcoal --- */
-	--ground: #0a0b0e;
-	--ground-2: #060709;
-	--surface: #12141a;
-	--surface-2: #181b22;
+:root {
+	/* --- App Canvas & Bento Surfaces --- */
+	--ground: #f2f3f5;
+	--ground-2: #e9ebee;
+	--surface: #ffffff;
+	--surface-2: #f8fafc;
+	--surface-inset: #f6f7f9;
 
-	/* --- metallic / lit frame borders --- */
-	--frame-border: rgba(255, 255, 255, 0.09);
-	--frame-highlight: rgba(255, 255, 255, 0.18);
-	--frame-shadow:
-		0 24px 64px rgba(0, 0, 0, 0.65),
-		0 2px 8px rgba(0, 0, 0, 0.45),
-		inset 0 1px 0 rgba(255, 255, 255, 0.1);
+	/* --- Borders & Ambient Elevation --- */
+	--bento-border: rgba(0, 0, 0, 0.045);
+	--bento-shadow: 0 8px 30px rgba(0, 0, 0, 0.035), 0 1px 2px rgba(0, 0, 0, 0.02);
+	--bento-shadow-hover: 0 14px 36px rgba(0, 0, 0, 0.055), 0 2px 6px rgba(0, 0, 0, 0.03);
 
-	/* --- labels: high-contrast hierarchy --- */
-	--label: #f4f5f7;
-	--label-2: #9ca3af;
-	--label-3: #6b7280;
-	--label-4: #4b5563;
+	/* --- High-Contrast Ink Typography --- */
+	--label: #18181b;
+	--label-2: #52525b;
+	--label-3: #71717a;
+	--label-4: #a1a1aa;
 
-	/* --- hairlines and fills --- */
-	--separator: rgba(255, 255, 255, 0.09);
-	--fill: rgba(255, 255, 255, 0.08);
-	--fill-2: rgba(255, 255, 255, 0.05);
+	/* --- Hairlines & Fills --- */
+	--separator: rgba(24, 24, 27, 0.08);
+	--fill: rgba(24, 24, 27, 0.05);
+	--fill-2: rgba(24, 24, 27, 0.035);
 
-	/* --- crisp lime-green brand accent (rationed) --- */
-	--tint: #a3e635;
-	--tint-hover: #bef264;
-	--tint-soft: rgba(163, 230, 53, 0.14);
-	--tint-glow: rgba(163, 230, 53, 0.24);
-	--on-tint: #091102;
+	/* --- Micro-Status Badge Tokens --- */
+	--badge-lime-bg: #d9f93e;
+	--badge-lime-fg: #18181b;
+	--badge-coral-bg: #fee2e2;
+	--badge-coral-fg: #dc2626;
+	--badge-mint-bg: #dcfce7;
+	--badge-mint-fg: #15803d;
+	--badge-slate-bg: #f1f5f9;
+	--badge-slate-fg: #475569;
 
-	/* --- semantic status colours --- */
-	--sys-red: #ff4d4f;
-	--sys-red-soft: rgba(255, 77, 79, 0.16);
-	--sys-orange: #ff9230;
-	--sys-yellow: #ffd600;
-	--sys-green: #a3e635;
-	--sys-teal: #00d2e0;
-	--sys-blue: #38bdf8;
+	/* --- Semantic & Line Accent Defaults --- */
+	--tint: #18181b;
+	--tint-hover: #27272a;
+	--tint-soft: rgba(24, 24, 27, 0.07);
+	--tint-glow: rgba(24, 24, 27, 0.14);
+	--on-tint: #ffffff;
 
-	/* --- Liquid Glass, functional layer only --- */
-	--glass: rgba(26, 29, 36, 0.72);
-	--glass-thick: rgba(20, 22, 28, 0.94);
-	--glass-rim: rgba(255, 255, 255, 0.24);
-	--glass-rim-2: rgba(255, 255, 255, 0.08);
-	--glass-edge: rgba(255, 255, 255, 0.08);
-	--glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
-	--glass-blur: saturate(180%) blur(28px);
-	--glass-sheen: 0.14;
-	/* Rim light: brightest upper-left, faint middle, picking up lower-right */
-	--rim-1: rgba(255, 255, 255, 0.42);
-	--rim-2: rgba(255, 255, 255, 0.06);
-	--rim-3: rgba(255, 255, 255, 0.2);
-	--glass-refract: rgba(24, 27, 34, 0.52);
+	--sys-red: #dc2626;
+	--sys-red-soft: #fee2e2;
+	--sys-green: #15803d;
 
-	/* --- content-layer elevation: shadows, never glass --- */
-	--card-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.35);
-	--card-shadow-h: 0 4px 12px rgba(0, 0, 0, 0.5), 0 18px 42px rgba(0, 0, 0, 0.45);
+	/* --- Floating Frosted Callouts / Modals (Soft-Bento Light Glass) --- */
+	--glass: rgba(255, 255, 255, 0.88);
+	--glass-thick: rgba(255, 255, 255, 0.96);
+	--glass-rim: rgba(255, 255, 255, 0.95);
+	--glass-rim-2: rgba(0, 0, 0, 0.05);
+	--glass-shadow: 0 20px 54px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.05);
+	--glass-blur: saturate(170%) blur(20px);
 
-	/* --- concentric radii --- */
-	--r-panel: 24px;
-	--r-card: 18px;
-	--r-row: 12px;
-	--r-ctrl: 10px;
+	/* --- Radii --- */
+	--r-bento: 26px;
+	--r-card: 20px;
+	--r-row: 14px;
+	--r-ctrl: 12px;
 	--r-pill: 999px;
 
-	/* --- typography --- */
-	--font: 'Estedad', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui,
-		sans-serif;
-	--font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace;
+	/* --- Typography --- */
+	--font: 'Estedad', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text',
+		system-ui, sans-serif;
+	--font-display: 'Plus Jakarta Sans', 'Estedad', system-ui, sans-serif;
 
-	--t-large-title: 32px;
-	--lh-large-title: 40px;
 	--t-title-1: 26px;
-	--lh-title-1: 34px;
-	--t-title-2: 21px;
-	--lh-title-2: 28px;
-	--t-title-3: 18px;
-	--lh-title-3: 24px;
-	--t-headline: 16px;
-	--lh-headline: 22px;
+	--t-title-2: 20px;
+	--t-title-3: 17px;
+	--t-headline: 15px;
 	--t-body: 15px;
-	--lh-body: 22px;
 	--t-subhead: 14px;
-	--lh-subhead: 20px;
 	--t-footnote: 13px;
-	--lh-footnote: 18px;
 	--t-caption-1: 12px;
-	--lh-caption-1: 16px;
 	--t-caption-2: 11px;
-	--lh-caption-2: 14px;
 
-	/* --- motion --- */
+	/* --- Motion --- */
 	--ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-	--ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 	--dur-fast: 120ms;
 	--dur-normal: 200ms;
-	--dur-slow: 320ms;
-
-	--toolbar-h: 56px;
 }
 
 /* ============================================================================
@@ -126,18 +101,8 @@ body {
 	-moz-osx-font-smoothing: grayscale;
 }
 
-/* Subtle ambient ground so Liquid Glass has light and colour to refract */
-body::before {
-	content: '';
-	position: fixed;
-	inset: 0;
-	z-index: -1;
-	pointer-events: none;
-	background: linear-gradient(180deg, var(--ground) 0%, var(--ground-2) 100%);
-}
-
 :focus-visible {
-	outline: 2.5px solid var(--tint);
+	outline: 2.5px solid #18181b;
 	outline-offset: 2px;
 }
 
@@ -146,8 +111,7 @@ body::before {
 }
 
 /* ============================================================================
-   Liquid Glass — functional layer only (toolbars, buttons, selectors, modals).
-   Never on the main typing text area.
+   Frosted Light Callout / Modal Surface
    ========================================================================== */
 
 .glass {
@@ -156,100 +120,21 @@ body::before {
 	background: var(--glass);
 	-webkit-backdrop-filter: var(--glass-blur);
 	backdrop-filter: var(--glass-blur);
-	box-shadow:
-		inset 0 0.5px 0 var(--glass-rim),
-		inset 0 0 0 0.5px var(--glass-rim-2),
-		var(--glass-shadow);
+	border: 1px solid rgba(255, 255, 255, 0.72);
+	box-shadow: var(--glass-shadow);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-	.glass,
-	.glass-clear {
+	.glass {
 		background: var(--glass-thick);
 	}
 }
 
-.glass::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	border-radius: inherit;
-	pointer-events: none;
-	background: linear-gradient(
-		180deg,
-		rgba(255, 255, 255, var(--glass-sheen)) 0%,
-		rgba(255, 255, 255, calc(var(--glass-sheen) * 0.2)) 36%,
-		transparent 64%
-	);
-}
-
-.glass::before,
-.glass-clear::before {
-	content: '';
-	position: absolute;
-	inset: 0;
-	z-index: 1;
-	border-radius: inherit;
-	padding: 1px;
-	pointer-events: none;
-	background: linear-gradient(135deg, var(--rim-1) 0%, var(--rim-2) 45%, var(--rim-3) 100%);
-	-webkit-mask:
-		linear-gradient(#000 0 0) content-box,
-		linear-gradient(#000 0 0);
-	-webkit-mask-composite: xor;
-	mask:
-		linear-gradient(#000 0 0) content-box exclude,
-		linear-gradient(#000 0 0);
-}
-
-.glass.is-refracting {
-	background-color: var(--glass-refract);
-}
-
-.glass.glass-text.is-refracting {
-	background-color: var(--glass);
-}
-
-.lg-refract-mirror,
-.lg-refract-tint {
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	overflow: hidden;
-	border-radius: inherit;
-	pointer-events: none;
-}
-
-.lg-refract-bend {
-	position: absolute;
-	inset: 0;
-}
-
-.lg-refract-tint {
-	background-color: var(--glass-refract);
-}
-
-.glass-text > .lg-refract-tint {
-	background-color: var(--glass);
-}
-
-/* ============================================================================
-   Accessibility fallbacks
-   ========================================================================== */
-
 @media (prefers-reduced-transparency: reduce) {
-	.glass,
-	.glass-clear {
+	.glass {
 		background: var(--glass-thick);
 		-webkit-backdrop-filter: none;
 		backdrop-filter: none;
-	}
-	.glass::after {
-		display: none;
-	}
-	.glass.is-refracting {
-		background: var(--glass-thick);
 	}
 }
 

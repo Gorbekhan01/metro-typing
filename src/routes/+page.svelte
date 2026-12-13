@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { metroLines, getInterchangeLines } from '$lib/metroLib';
-	import { refract } from '$lib/utils/refraction';
+	import DotMatrixValue from '$lib/components/DotMatrixValue.svelte';
 	import type { LanguageMode, MetroLine, MetroStation, TypingRecord } from '$lib/types';
 	import { fade, fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
@@ -141,90 +141,72 @@
 		tintSoft: string;
 		tintGlow: string;
 		onTint: string;
-		ambientGlow: string;
 	}
 
-	const defaultLimeTheme: ThemePalette = {
-		tint: '#a3e635',
-		tintHover: '#bef264',
-		tintSoft: 'rgba(163, 230, 53, 0.14)',
-		tintGlow: 'rgba(163, 230, 53, 0.24)',
-		onTint: '#091102',
-		ambientGlow: 'rgba(163, 230, 53, 0.10)'
-	};
-
 	const pausedAmberTheme: ThemePalette = {
-		tint: '#f59e0b',
-		tintHover: '#fbbf24',
-		tintSoft: 'rgba(245, 158, 11, 0.15)',
-		tintGlow: 'rgba(245, 158, 11, 0.25)',
-		onTint: '#140c02',
-		ambientGlow: 'rgba(245, 158, 11, 0.10)'
+		tint: '#d97706',
+		tintHover: '#b45309',
+		tintSoft: 'rgba(217, 119, 6, 0.12)',
+		tintGlow: 'rgba(217, 119, 6, 0.22)',
+		onTint: '#ffffff'
 	};
 
 	const lineThemes: Record<number, ThemePalette> = {
 		1: {
 			tint: '#e31e24',
-			tintHover: '#f04449',
-			tintSoft: 'rgba(227, 30, 36, 0.16)',
-			tintGlow: 'rgba(227, 30, 36, 0.28)',
-			onTint: '#ffffff',
-			ambientGlow: 'rgba(227, 30, 36, 0.12)'
+			tintHover: '#c8191e',
+			tintSoft: 'rgba(227, 30, 36, 0.10)',
+			tintGlow: 'rgba(227, 30, 36, 0.20)',
+			onTint: '#ffffff'
 		},
 		2: {
 			tint: '#005eb8',
-			tintHover: '#2b7de0',
-			tintSoft: 'rgba(0, 94, 184, 0.18)',
-			tintGlow: 'rgba(0, 94, 184, 0.30)',
-			onTint: '#ffffff',
-			ambientGlow: 'rgba(0, 94, 184, 0.13)'
+			tintHover: '#004c96',
+			tintSoft: 'rgba(0, 94, 184, 0.10)',
+			tintGlow: 'rgba(0, 94, 184, 0.20)',
+			onTint: '#ffffff'
 		},
 		3: {
-			tint: '#68c63f',
-			tintHover: '#84d85f',
-			tintSoft: 'rgba(104, 198, 63, 0.15)',
-			tintGlow: 'rgba(104, 198, 63, 0.26)',
-			onTint: '#061402',
-			ambientGlow: 'rgba(104, 198, 63, 0.11)'
+			tint: '#4ea828',
+			tintHover: '#3e8c1e',
+			tintSoft: 'rgba(104, 198, 63, 0.14)',
+			tintGlow: 'rgba(104, 198, 63, 0.22)',
+			onTint: '#ffffff'
 		},
 		4: {
-			tint: '#fbb03b',
-			tintHover: '#fcc364',
+			tint: '#d98a16',
+			tintHover: '#b9740f',
 			tintSoft: 'rgba(251, 176, 59, 0.16)',
-			tintGlow: 'rgba(251, 176, 59, 0.26)',
-			onTint: '#171002',
-			ambientGlow: 'rgba(251, 176, 59, 0.11)'
+			tintGlow: 'rgba(251, 176, 59, 0.24)',
+			onTint: '#ffffff'
 		},
 		5: {
-			tint: '#7ac943',
-			tintHover: '#94d864',
-			tintSoft: 'rgba(122, 201, 67, 0.15)',
-			tintGlow: 'rgba(122, 201, 67, 0.26)',
-			onTint: '#071402',
-			ambientGlow: 'rgba(122, 201, 67, 0.11)'
+			tint: '#58a825',
+			tintHover: '#478b1c',
+			tintSoft: 'rgba(122, 201, 67, 0.14)',
+			tintGlow: 'rgba(122, 201, 67, 0.22)',
+			onTint: '#ffffff'
 		},
 		6: {
 			tint: '#9465bd',
-			tintHover: '#ac84cf',
-			tintSoft: 'rgba(148, 101, 189, 0.17)',
-			tintGlow: 'rgba(148, 101, 189, 0.28)',
-			onTint: '#ffffff',
-			ambientGlow: 'rgba(148, 101, 189, 0.12)'
+			tintHover: '#7d4fa8',
+			tintSoft: 'rgba(148, 101, 189, 0.12)',
+			tintGlow: 'rgba(148, 101, 189, 0.22)',
+			onTint: '#ffffff'
 		},
 		7: {
-			tint: '#f37021',
-			tintHover: '#f78c4b',
-			tintSoft: 'rgba(243, 112, 33, 0.16)',
-			tintGlow: 'rgba(243, 112, 33, 0.27)',
-			onTint: '#170a02',
-			ambientGlow: 'rgba(243, 112, 33, 0.11)'
+			tint: '#e56114',
+			tintHover: '#c7510d',
+			tintSoft: 'rgba(243, 112, 33, 0.12)',
+			tintGlow: 'rgba(243, 112, 33, 0.22)',
+			onTint: '#ffffff'
 		}
 	};
 
 	let activeTheme = $derived.by<ThemePalette>(() => {
 		if (isPaused) return pausedAmberTheme;
-		if (showStartModal) return lineThemes[selectedStartLine.id] ?? defaultLimeTheme;
-		return lineThemes[currentLine.id] ?? defaultLimeTheme;
+		if (showStartModal) return lineThemes[selectedStartLine.id] ?? lineThemes[1];
+		return lineThemes[currentLine.id] ?? lineThemes[1];
 	});
 
 	const getStationName = (station: MetroStation): string =>
@@ -237,12 +219,12 @@
 	function normalizeChar(ch: string): string {
 		return ch
 			.normalize('NFKC')
-			.replace(/\u064A/g, '\u06CC') // Arabic Yeh -> Persian Yeh
-			.replace(/\u0649/g, '\u06CC') // Alef Maksura -> Persian Yeh
-			.replace(/\u0643/g, '\u06A9') // Arabic Kaf -> Persian Kaf
-			.replace(/\u0629/g, '\u0647') // Teh Marbuta -> Heh
-			.replace(/\u06C0/g, '\u0647') // Heh with Yeh above -> Heh
-			.replace(/[\u0623\u0625]/g, '\u0627') // Alef with Hamza -> Alef
+			.replace(/\u064A/g, '\u06CC')
+			.replace(/\u0649/g, '\u06CC')
+			.replace(/\u0643/g, '\u06A9')
+			.replace(/\u0629/g, '\u0647')
+			.replace(/\u06C0/g, '\u0647')
+			.replace(/[\u0623\u0625]/g, '\u0627')
 			.toLowerCase();
 	}
 
@@ -406,12 +388,10 @@
 		const dx = station.x - active.x;
 		const dy = station.y - active.y;
 		if (Math.abs(dy) >= Math.abs(dx)) {
-			// Vertical segment: stagger left and right so labels never collide with the line or active label
 			return idx < currentIndex
 				? { x: station.x + 7, y: station.y + 1.5, anchor: 'start' }
 				: { x: station.x - 7, y: station.y + 1.5, anchor: 'end' };
 		}
-		// Horizontal segment: place adjacent labels below the dot, away from the active label above
 		return { x: station.x, y: station.y + 11, anchor: 'middle' };
 	}
 
@@ -422,8 +402,9 @@
 				items.push({ station, idx });
 			}
 		});
-		// Render active station last so its label always sits on top
-		return items.sort((a, b) => (a.idx === currentIndex ? 1 : b.idx === currentIndex ? -1 : a.idx - b.idx));
+		return items.sort((a, b) =>
+			a.idx === currentIndex ? 1 : b.idx === currentIndex ? -1 : a.idx - b.idx
+		);
 	});
 
 	let hasOpenModal = $derived(
@@ -577,7 +558,6 @@
 			ensureTimerStarted();
 		}
 
-		// Handle backspace / deletion cleanly
 		if (val.length <= prevLen) {
 			errorBlocked = false;
 			typedText = val;
@@ -617,14 +597,12 @@
 			const expectedChar = targetStationName[idx] || '';
 
 			if (expectedChar === '\u200C') {
-				// Accept explicit ZWNJ (Shift+Space) or standard Space for half-space
 				if (typedChar === '\u200C' || typedChar === ' ') {
 					correctKeystrokes++;
 					nextTyped += '\u200C';
 					errorBlocked = false;
 					continue;
 				}
-				// Or allow continuous typing by bridging ZWNJ when the next real character matches
 				let lookahead = idx;
 				while (lookahead < targetStationName.length && targetStationName[lookahead] === '\u200C') {
 					lookahead++;
@@ -645,7 +623,6 @@
 				nextTyped += expectedChar;
 				errorBlocked = false;
 			} else {
-				// Block progression on mistyped character and trigger error state + sound
 				errorBlocked = true;
 				blocked = true;
 				playErrorSound();
@@ -771,132 +748,115 @@
 
 <svelte:window onkeydown={handleWindowKeydown} />
 
+{#snippet kpiBadge(label: string, val: string | number, unit: string, tone: 'lime' | 'mint' | 'slate')}
+	<div class="kpi-pill">
+		<span class="micro-badge badge-{tone}">{label}</span>
+		<div class="kpi-readout">
+			<DotMatrixValue value={val} cellSize={2.7} dotRadius={1.0} charGap={3} color="#18181B" />
+			<span class="kpi-unit">{unit}</span>
+		</div>
+	</div>
+{/snippet}
+
 <div
-	class="app-shell"
+	class="bento-shell"
 	dir="rtl"
-	style="--tint: {activeTheme.tint}; --tint-hover: {activeTheme.tintHover}; --tint-soft: {activeTheme.tintSoft}; --tint-glow: {activeTheme.tintGlow}; --on-tint: {activeTheme.onTint}; --ambient-glow: {activeTheme.ambientGlow};"
+	style="--tint: {activeTheme.tint}; --tint-hover: {activeTheme.tintHover}; --tint-soft: {activeTheme.tintSoft}; --tint-glow: {activeTheme.tintGlow}; --on-tint: {activeTheme.onTint};"
 >
-	<div class="outer-frame">
-		<!-- Top Floating Liquid Glass Toolbar (Functional Layer) -->
-		<header class="toolbar-wrap">
-			<div class="toolbar glass glass-text" data-refract use:refract>
-				<div class="brand-group">
-					<span class="brand-dot" aria-hidden="true"></span>
-					<h1 class="brand-title">{t.title}</h1>
-					<span class="line-pill" style="--line-color: {currentLine.color}">
-						<span class="line-pill-dot" aria-hidden="true"></span>
-						<span>{getLineName(currentLine)}</span>
-					</span>
-				</div>
+	<div class="bento-frame">
+		<!-- Top Bento Telemetry Header -->
+		<header class="bento-header bento-card">
+			<div class="brand-group">
+				<span class="brand-dot" style="background: {activeTheme.tint}" aria-hidden="true"></span>
+				<h1 class="brand-title">{t.title}</h1>
+				<span class="line-pill">
+					<span class="line-pill-dot" style="background: {currentLine.color}" aria-hidden="true"></span>
+					<span>{getLineName(currentLine)}</span>
+				</span>
+			</div>
 
-				<div class="metrics-strip" aria-label="آمار زنده">
-					<div class="metric-item">
-						<span class="metric-label">{t.speed}</span>
-						<span class="metric-value accent tnum">{wpm} <small>WPM</small></span>
-					</div>
-					<span class="metric-sep" aria-hidden="true"></span>
-					<div class="metric-item">
-						<span class="metric-label">{t.accuracy}</span>
-						<span class="metric-value tnum">{accuracy}%</span>
-					</div>
-					<span class="metric-sep" aria-hidden="true"></span>
-					<div class="metric-item">
-						<span class="metric-label">{t.time}</span>
-						<span class="metric-value tnum">{elapsedTime}s</span>
-					</div>
-				</div>
+			<div class="kpi-strip" aria-label="آمار زنده">
+				{@render kpiBadge(t.speed, wpm, 'WPM', 'lime')}
+				{@render kpiBadge(t.accuracy, `${accuracy}%`, '', 'mint')}
+				{@render kpiBadge(t.time, elapsedTime, 's', 'slate')}
+			</div>
 
-				<div class="toolbar-actions">
-					<button
-						type="button"
-						class="glass-icon-btn lg-pressable"
-						data-refract
-						use:refract
-						onclick={() => (soundMuted = !soundMuted)}
-						aria-label={soundMuted ? 'فعال‌سازی صدا' : 'قطع صدا'}
-						title={soundMuted ? 'فعال‌سازی صدا' : 'قطع صدا'}
-					>
-						{#if soundMuted}
-							<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-								<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-								<line x1="23" y1="9" x2="17" y2="15"></line>
-								<line x1="17" y1="9" x2="23" y2="15"></line>
-							</svg>
-						{:else}
-							<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-								<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-								<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-							</svg>
-						{/if}
-					</button>
-
-					<button
-						type="button"
-						class="glass-btn lg-pressable"
-						data-refract
-						use:refract
-						onclick={openRecordsModal}
-					>
-						{t.recordsButton}
-					</button>
-
-					{#if !showStartModal && !gameFinished}
-						<button
-							type="button"
-							class="glass-btn lg-pressable"
-							data-refract
-							use:refract
-							onclick={togglePause}
-						>
-							{isPaused ? t.resume : t.pause}
-						</button>
-					{/if}
-
-					<button
-						type="button"
-						class="glass-btn lg-pressable"
-						data-refract
-						use:refract
-						onclick={resetGame}
-					>
-						{t.startAgain}
-					</button>
-
-					<a
-						href="https://github.com/Gorbekhan01"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="glass-icon-btn lg-pressable"
-						data-refract
-						use:refract
-						aria-label="GitHub Profile"
-					>
-						<svg height="18" width="18" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
-							<path
-								d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"
-							></path>
+			<div class="toolbar-actions">
+				<button
+					type="button"
+					class="pill-icon-btn lg-pressable"
+					onclick={() => (soundMuted = !soundMuted)}
+					aria-label={soundMuted ? 'فعال‌سازی صدا' : 'قطع صدا'}
+					title={soundMuted ? 'فعال‌سازی صدا' : 'قطع صدا'}
+				>
+					{#if soundMuted}
+						<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+							<line x1="23" y1="9" x2="17" y2="15"></line>
+							<line x1="17" y1="9" x2="23" y2="15"></line>
 						</svg>
-					</a>
-				</div>
+					{:else}
+						<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+							<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+						</svg>
+					{/if}
+				</button>
+
+				<button type="button" class="pill-btn lg-pressable" onclick={openRecordsModal}>
+					{t.recordsButton}
+				</button>
+
+				{#if !showStartModal && !gameFinished}
+					<button type="button" class="pill-btn lg-pressable" onclick={togglePause}>
+						{isPaused ? t.resume : t.pause}
+					</button>
+				{/if}
+
+				<button type="button" class="pill-btn pill-btn-dark lg-pressable" onclick={resetGame}>
+					{t.startAgain}
+				</button>
+
+				<a
+					href="https://github.com/Gorbekhan01"
+					target="_blank"
+					rel="noopener noreferrer"
+					class="pill-icon-btn lg-pressable"
+					aria-label="GitHub Profile"
+				>
+					<svg height="17" width="17" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+						<path
+							d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"
+						></path>
+					</svg>
+				</a>
 			</div>
 		</header>
 
-		<!-- Main Content Workspace (Opaque Content Layer — No Glass on Typing Area) -->
-		<main class="main-workspace">
-			<!-- Typing Stage -->
+		<!-- Main Bento Workspace -->
+		<main class="bento-workspace">
+			<!-- Typing Stage Bento Card -->
 			<section class="typing-stage" aria-label="منطقه تایپ">
 				{#if !gameFinished && !showStartModal}
-					<div class="stage-card">
+					<div class="bento-card stage-card">
 						<div class="stage-meta">
-							<span class="stage-caption">{t.stationNameLabel}</span>
+							<div class="stage-title-row">
+								<span class="stage-caption">{t.stationNameLabel}</span>
+								<span class="micro-badge badge-slate tnum">
+									{currentIndex + 1} / {currentLine.stations.length}
+								</span>
+							</div>
 							<div class="progress-meta">
 								<span class="progress-label">{t.progress}</span>
-								<span class="progress-pct tnum">{Math.round(progressPercent)}%</span>
+								<span class="micro-badge badge-lime tnum">{Math.round(progressPercent)}%</span>
 							</div>
 						</div>
 
 						<div class="progress-track" aria-hidden="true">
-							<div class="progress-fill" style="width: {progressPercent}%"></div>
+							<div
+								class="progress-fill"
+								style="width: {progressPercent}%; background: linear-gradient(90deg, {currentLine.color} 0%, #D9F93E 100%);"
+							></div>
 						</div>
 
 						<div
@@ -940,8 +900,8 @@
 						</div>
 
 						<div class="stage-footer">
-							<span class="station-index tnum">
-								{currentIndex + 1} / {currentLine.stations.length}
+							<span class="micro-badge badge-slate">
+								{lang === 'fa' ? 'فارسی' : 'English'}
 							</span>
 							<span class="hint-text">
 								{timerStarted
@@ -955,62 +915,67 @@
 						</div>
 					</div>
 				{:else if gameFinished}
-					<div class="stage-card finish-card" transition:fade={{ duration: 180 }}>
-						<div class="finish-badge">{t.congrats}</div>
-						<div class="finish-stats-grid">
-							<div class="finish-stat primary">
-								<span class="finish-stat-label">Net WPM</span>
-								<span class="finish-stat-val accent tnum">{wpm}</span>
+					<div class="bento-card stage-card finish-card" transition:fade={{ duration: 180 }}>
+						<div class="finish-hero-mesh">
+							<span class="micro-badge badge-lime">{t.congrats}</span>
+							<div class="finish-hero-kpi">
+								<DotMatrixValue
+									value={wpm}
+									cellSize={5.2}
+									dotRadius={1.9}
+									charGap={5}
+									color="#FFFFFF"
+									dimColor="rgba(255, 255, 255, 0.16)"
+								/>
+								<span class="finish-hero-unit">NET WPM</span>
 							</div>
+						</div>
+
+						<div class="finish-stats-grid">
 							<div class="finish-stat">
 								<span class="finish-stat-label">Raw WPM</span>
-								<span class="finish-stat-val tnum">{rawWpm}</span>
+								<DotMatrixValue value={rawWpm} cellSize={3.0} dotRadius={1.1} charGap={3} color="#18181B" />
 							</div>
 							<div class="finish-stat">
 								<span class="finish-stat-label">{t.accuracy}</span>
-								<span class="finish-stat-val tnum">{accuracy}%</span>
+								<DotMatrixValue value={`${accuracy}%`} cellSize={3.0} dotRadius={1.1} charGap={3} color="#15803D" />
 							</div>
 							<div class="finish-stat">
 								<span class="finish-stat-label">{t.time}</span>
-								<span class="finish-stat-val tnum">{elapsedTime}s</span>
+								<DotMatrixValue value={elapsedTime} cellSize={3.0} dotRadius={1.1} charGap={3} color="#18181B" />
 							</div>
 						</div>
+
 						<div class="char-breakdown tnum">
-							<span>کاراکترها (صحیح / غلط / کل):</span>
-							<strong class="breakdown-nums">
-								<span class="bd-correct">{correctKeystrokes}</span>
-								<span>/</span>
-								<span class="bd-error">{incorrectKeystrokes}</span>
-								<span>/</span>
-								<span>{totalKeystrokes}</span>
-							</strong>
+							<span class="micro-badge badge-mint">صحیح: {correctKeystrokes}</span>
+							<span class="micro-badge badge-coral">غلط: {incorrectKeystrokes}</span>
+							<span class="micro-badge badge-slate">کل: {totalKeystrokes}</span>
 						</div>
+
 						<button
 							type="button"
 							onclick={resetGame}
-							class="glass-btn glass-btn-primary lg-pressable"
-							data-refract
-							use:refract
+							class="pill-btn pill-btn-lime modal-cta lg-pressable"
 						>
 							{t.restart}
 						</button>
 					</div>
 				{:else}
-					<div class="stage-card stage-idle">
+					<div class="bento-card stage-card stage-idle">
 						<p class="idle-text">{t.subtitle}</p>
 					</div>
 				{/if}
 			</section>
 
-			<!-- Metro Map Viewport (Content Layer Card) -->
-			<section class="map-card" aria-label="نقشه مترو">
+			<!-- Metro Map Bento Card -->
+			<section class="bento-card map-card" aria-label="نقشه مترو">
 				<div class="map-status-bar">
 					<span class="map-station-chip">
-						<span class="map-dot" aria-hidden="true"></span>
+						<span class="map-dot" style="background: {currentLine.color}" aria-hidden="true"></span>
 						<span class="map-label">{t.currentStation}:</span>
 						<strong>{targetStationName}</strong>
 					</span>
-					<span class="map-progress tnum">{Math.round(progressPercent)}%</span>
+					<span class="micro-badge badge-lime tnum">{Math.round(progressPercent)}%</span>
 				</div>
 
 				<div class="map-canvas">
@@ -1023,7 +988,7 @@
 								stroke-width={line.id === currentLine.id ? '4.5' : '1.8'}
 								stroke-linecap="round"
 								stroke-linejoin="round"
-								opacity={line.id === currentLine.id ? '0.95' : '0.38'}
+								opacity={line.id === currentLine.id ? '0.95' : '0.35'}
 							/>
 						{/each}
 
@@ -1035,12 +1000,12 @@
 									cy={station.y}
 									r={i === currentIndex ? 5.5 : 3.2}
 									fill={i === currentIndex
-										? activeTheme.tint
+										? currentLine.color
 										: i < currentIndex
 											? currentLine.color
-											: '#6b7280'}
-									stroke={i === currentIndex ? '#0A0B0E' : '#12141A'}
-									stroke-width="1.5"
+											: '#94a3b8'}
+									stroke="#FFFFFF"
+									stroke-width="1.6"
 								/>
 								<text
 									x={labelPos.x}
@@ -1061,8 +1026,8 @@
 								cy={targetStation.y}
 								r="9.5"
 								fill="none"
-								stroke={activeTheme.tint}
-								stroke-width="1.6"
+								stroke={currentLine.color}
+								stroke-width="1.8"
 								class="pulse-ring"
 							/>
 						{/if}
@@ -1072,7 +1037,7 @@
 		</main>
 	</div>
 
-	<!-- Start / Language & Route Selection Modal (Liquid Glass Panel) -->
+	<!-- Start / Language & Route Selection Modal (Light Frosted Soft-Bento) -->
 	{#if showStartModal}
 		<div
 			class="modal-overlay"
@@ -1086,9 +1051,7 @@
 			role="presentation"
 		>
 			<div
-				class="modal-panel glass glass-text"
-				data-refract
-				use:refract
+				class="modal-panel glass"
 				transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
 				role="dialog"
 				aria-modal="true"
@@ -1102,7 +1065,7 @@
 
 				<div class="modal-form-group">
 					<span class="form-label">{t.selectLangLabel}</span>
-					<div class="segmented-glass" role="tablist" aria-label={t.selectLangLabel}>
+					<div class="segmented-bento" role="tablist" aria-label={t.selectLangLabel}>
 						<button
 							type="button"
 							role="tab"
@@ -1205,9 +1168,7 @@
 
 				<button
 					type="button"
-					class="glass-btn glass-btn-primary modal-cta lg-pressable"
-					data-refract
-					use:refract
+					class="pill-btn pill-btn-lime modal-cta lg-pressable"
 					onclick={startJourney}
 				>
 					{t.startBtn}
@@ -1220,13 +1181,12 @@
 	{#if showRecordsModal}
 		<div class="modal-overlay" transition:fade={{ duration: 160 }}>
 			<div
-				class="modal-panel records-modal glass glass-text"
-				data-refract
-				use:refract
+				class="modal-panel records-modal glass"
 				transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="records-modal-title"
+				tabindex="-1"
 			>
 				<div class="modal-header">
 					<h2 id="records-modal-title">{t.recordsTitle}</h2>
@@ -1240,12 +1200,12 @@
 							<div class="record-row">
 								<div class="rec-header">
 									<strong class="rec-line">{rec.lineName}</strong>
-									<span class="rec-lang">{rec.lang}</span>
+									<span class="micro-badge badge-slate">{rec.lang}</span>
 								</div>
 								<div class="rec-stats tnum">
-									<span>{t.speed}: <strong class="accent">{rec.wpm} WPM</strong></span>
-									<span>{t.accuracy}: <strong>{rec.accuracy}%</strong></span>
-									<span>{t.time}: <strong>{rec.time}s</strong></span>
+									<span class="micro-badge badge-lime">{rec.wpm} WPM</span>
+									<span class="micro-badge badge-mint">{rec.accuracy}%</span>
+									<span class="micro-badge badge-slate">{rec.time}s</span>
 								</div>
 								<div class="rec-date">{new Date(rec.date).toLocaleString()}</div>
 							</div>
@@ -1256,18 +1216,14 @@
 				<div class="modal-actions-stack">
 					<button
 						type="button"
-						class="glass-btn glass-btn-primary modal-cta lg-pressable"
-						data-refract
-						use:refract
+						class="pill-btn pill-btn-dark modal-cta lg-pressable"
 						onclick={() => (showRecordsModal = false)}
 					>
 						{t.close}
 					</button>
 					<button
 						type="button"
-						class="glass-btn modal-cta lg-pressable"
-						data-refract
-						use:refract
+						class="pill-btn modal-cta lg-pressable"
 						onclick={backToMainFromRecords}
 					>
 						{t.backToMain}
@@ -1281,12 +1237,11 @@
 	{#if showCollisionModal}
 		<div class="modal-overlay" transition:fade={{ duration: 160 }}>
 			<div
-				class="modal-panel glass glass-text"
-				data-refract
-				use:refract
+				class="modal-panel glass"
 				transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
 				role="dialog"
 				aria-modal="true"
+				tabindex="-1"
 			>
 				<div class="modal-header">
 					<h2>{t.collisionTitle}</h2>
@@ -1298,10 +1253,7 @@
 					{#each interchangeOptions as optLine (optLine.id)}
 						<button
 							type="button"
-							class="glass-btn modal-cta lg-pressable"
-							style="--opt-color: {optLine.color}"
-							data-refract
-							use:refract
+							class="pill-btn modal-cta lg-pressable"
 							onclick={() => selectInterchangeLine(optLine)}
 						>
 							<span class="color-indicator" style="background: {optLine.color}"></span>
@@ -1311,9 +1263,7 @@
 
 					<button
 						type="button"
-						class="glass-btn glass-btn-primary modal-cta lg-pressable"
-						data-refract
-						use:refract
+						class="pill-btn pill-btn-lime modal-cta lg-pressable"
 						onclick={continueSameLine}
 					>
 						{t.continueSame}
@@ -1327,12 +1277,11 @@
 	{#if showLineEndModal}
 		<div class="modal-overlay" transition:fade={{ duration: 160 }}>
 			<div
-				class="modal-panel glass glass-text"
-				data-refract
-				use:refract
+				class="modal-panel glass"
 				transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
 				role="dialog"
 				aria-modal="true"
+				tabindex="-1"
 			>
 				<div class="modal-header">
 					<h2>{t.lineEndTitle}</h2>
@@ -1342,18 +1291,14 @@
 				<div class="modal-actions-stack">
 					<button
 						type="button"
-						class="glass-btn modal-cta lg-pressable"
-						data-refract
-						use:refract
+						class="pill-btn modal-cta lg-pressable"
 						onclick={reverseDirectionAndContinue}
 					>
 						{t.reverseDir}
 					</button>
 					<button
 						type="button"
-						class="glass-btn glass-btn-primary modal-cta lg-pressable"
-						data-refract
-						use:refract
+						class="pill-btn pill-btn-lime modal-cta lg-pressable"
 						onclick={finishCourse}
 					>
 						{t.finish}
@@ -1367,12 +1312,11 @@
 	{#if isPaused}
 		<div class="modal-overlay" transition:fade={{ duration: 160 }}>
 			<div
-				class="modal-panel pause-modal glass glass-text"
-				data-refract
-				use:refract
+				class="modal-panel pause-modal glass"
 				transition:fly={{ y: 12, duration: 220, easing: cubicOut }}
 				role="dialog"
 				aria-modal="true"
+				tabindex="-1"
 			>
 				<div class="modal-header">
 					<h2>{t.pausedTitle}</h2>
@@ -1380,9 +1324,7 @@
 				</div>
 				<button
 					type="button"
-					class="glass-btn glass-btn-primary modal-cta lg-pressable"
-					data-refract
-					use:refract
+					class="pill-btn pill-btn-lime modal-cta lg-pressable"
 					onclick={togglePause}
 				>
 					{t.resume}
@@ -1397,88 +1339,46 @@
 		box-sizing: border-box;
 	}
 
-	.app-shell {
+	.bento-shell {
 		height: 100dvh;
 		overflow: hidden;
-		padding: clamp(8px, 1.6vw, 20px);
+		padding: clamp(10px, 1.6vw, 22px);
+		background: var(--ground);
 		display: flex;
 		flex-direction: column;
 		direction: rtl;
 		text-align: right;
 		font-family: var(--font);
-		position: relative;
 	}
 
-	.app-shell::before {
-		content: '';
-		position: fixed;
-		inset: 0;
-		z-index: 0;
-		pointer-events: none;
-		background: radial-gradient(
-			840px 520px at 18% -4%,
-			var(--ambient-glow, rgba(163, 230, 53, 0.08)),
-			transparent 62%
-		);
-		transition: background 320ms var(--ease-out);
-	}
-
-	/* Metallic / lit outer frame border */
-	.outer-frame {
+	.bento-frame {
 		flex: 1;
 		min-height: 0;
 		width: 100%;
-		max-width: 1180px;
+		max-width: 1220px;
 		margin: 0 auto;
-		padding: clamp(10px, 1.8vw, 20px) clamp(12px, 2vw, 22px);
-		border-radius: clamp(18px, 2.4vw, 28px);
-		background: linear-gradient(180deg, rgba(18, 20, 26, 0.92) 0%, rgba(11, 12, 15, 0.96) 100%);
-		border: 1px solid var(--frame-border);
-		box-shadow: var(--frame-shadow);
 		display: flex;
 		flex-direction: column;
-		gap: clamp(10px, 1.6vh, 18px);
-		position: relative;
-		overflow: hidden;
+		gap: clamp(12px, 1.6vh, 16px);
 	}
 
-	.outer-frame::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		border-radius: inherit;
-		padding: 1px;
-		pointer-events: none;
-		background: linear-gradient(
-			145deg,
-			rgba(255, 255, 255, 0.22) 0%,
-			rgba(255, 255, 255, 0.04) 38%,
-			var(--tint-soft) 100%
-		);
-		-webkit-mask:
-			linear-gradient(#000 0 0) content-box,
-			linear-gradient(#000 0 0);
-		-webkit-mask-composite: xor;
-		mask:
-			linear-gradient(#000 0 0) content-box exclude,
-			linear-gradient(#000 0 0);
-		mask-composite: exclude;
+	/* Standard Soft-Bento Card */
+	.bento-card {
+		background: var(--surface);
+		border: 1px solid var(--bento-border);
+		border-radius: var(--r-bento);
+		box-shadow: var(--bento-shadow);
 	}
 
-	/* Toolbar (Liquid Glass) */
-	.toolbar-wrap {
+	/* Header Telemetry Bar */
+	.bento-header {
 		flex-shrink: 0;
-		z-index: 40;
-	}
-
-	.toolbar {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		flex-wrap: wrap;
 		gap: clamp(8px, 1.2vw, 14px);
-		padding: clamp(8px, 1vw, 10px) clamp(10px, 1.4vw, 14px);
-		border-radius: var(--r-panel);
+		padding: clamp(10px, 1.2vw, 14px) clamp(14px, 1.6vw, 20px);
 	}
 
 	.brand-group {
@@ -1492,8 +1392,7 @@
 		width: 10px;
 		height: 10px;
 		border-radius: var(--r-pill);
-		background: var(--tint);
-		box-shadow: 0 0 12px var(--tint-glow);
+		transition: background 220ms var(--ease-out);
 	}
 
 	.brand-title {
@@ -1501,7 +1400,7 @@
 		font-size: var(--t-title-3);
 		font-weight: 700;
 		color: var(--label);
-		letter-spacing: 0;
+		letter-spacing: -0.02em;
 	}
 
 	.line-pill {
@@ -1510,8 +1409,7 @@
 		gap: 6px;
 		padding: 4px 10px;
 		border-radius: var(--r-pill);
-		background: rgba(255, 255, 255, 0.06);
-		border: 0.5px solid var(--separator);
+		background: var(--badge-slate-bg);
 		font-size: var(--t-caption-1);
 		font-weight: 600;
 		color: var(--label);
@@ -1521,52 +1419,72 @@
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
-		background: var(--line-color);
 	}
 
-	.metrics-strip {
+	/* 5x7 LED Dot-Matrix KPI Strip */
+	.kpi-strip {
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		padding: 6px 14px;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+
+	.kpi-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		padding: 5px 10px;
 		border-radius: var(--r-pill);
-		background: rgba(10, 11, 14, 0.55);
-		border: 0.5px solid var(--separator);
+		background: var(--surface-2);
+		border: 1px solid var(--bento-border);
 	}
 
-	.metric-item {
-		display: flex;
+	.kpi-readout {
+		display: inline-flex;
 		align-items: baseline;
-		gap: 6px;
+		gap: 4px;
 	}
 
-	.metric-label {
-		font-size: var(--t-caption-1);
-		color: var(--label-2);
-	}
-
-	.metric-value {
-		font-size: var(--t-subhead);
+	.kpi-unit {
+		font-family: var(--font-display);
+		font-size: 10px;
 		font-weight: 700;
-		color: var(--label);
+		color: var(--label-3);
 	}
 
-	.metric-value small {
+	/* Micro-Status Badges */
+	.micro-badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 2px 10px;
+		border-radius: var(--r-pill);
 		font-size: 11px;
 		font-weight: 600;
-		opacity: 0.75;
+		line-height: 1.5;
 	}
 
-	.accent {
-		color: var(--tint);
+	.badge-lime {
+		background: var(--badge-lime-bg);
+		color: var(--badge-lime-fg);
 	}
 
-	.metric-sep {
-		width: 1px;
-		height: 16px;
-		background: var(--separator);
+	.badge-coral {
+		background: var(--badge-coral-bg);
+		color: var(--badge-coral-fg);
 	}
 
+	.badge-mint {
+		background: var(--badge-mint-bg);
+		color: var(--badge-mint-fg);
+	}
+
+	.badge-slate {
+		background: var(--badge-slate-bg);
+		color: var(--badge-slate-fg);
+	}
+
+	/* Pill Actions */
 	.toolbar-actions {
 		display: flex;
 		align-items: center;
@@ -1574,87 +1492,87 @@
 		flex-wrap: wrap;
 	}
 
-	/* Liquid Glass Buttons */
-	.glass-btn {
-		position: relative;
+	.pill-btn {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		gap: 8px;
-		min-height: 38px;
-		padding: 8px 15px;
-		border-radius: var(--r-ctrl);
-		border: 0;
+		min-height: 36px;
+		padding: 7px 14px;
+		border-radius: var(--r-pill);
+		border: 1px solid var(--bento-border);
+		background: var(--surface-2);
+		color: var(--label);
 		font-family: var(--font);
 		font-size: var(--t-footnote);
 		font-weight: 600;
-		color: var(--label);
 		cursor: pointer;
-		background: rgba(255, 255, 255, 0.08);
-		box-shadow:
-			inset 0 0.5px 0 rgba(255, 255, 255, 0.28),
-			inset 0 0 0 0.5px rgba(255, 255, 255, 0.1),
-			0 4px 12px rgba(0, 0, 0, 0.28);
-		-webkit-backdrop-filter: blur(18px) saturate(160%);
-		backdrop-filter: blur(18px) saturate(160%);
 		transition:
 			background var(--dur-fast) var(--ease-out),
 			transform var(--dur-fast) var(--ease-out),
 			box-shadow var(--dur-fast) var(--ease-out);
 	}
 
-	.glass-btn:hover {
-		background: rgba(255, 255, 255, 0.13);
+	.pill-btn:hover {
+		background: #eef0f4;
 	}
 
-	.glass-btn-primary {
-		background: var(--tint);
-		color: var(--on-tint);
-		box-shadow:
-			inset 0 0.5px 0 rgba(255, 255, 255, 0.55),
-			0 8px 24px var(--tint-glow);
+	.pill-btn-dark {
+		background: #18181b;
+		color: #ffffff;
+		border-color: transparent;
 	}
 
-	.glass-btn-primary:hover {
-		background: var(--tint-hover);
+	.pill-btn-dark:hover {
+		background: #27272a;
 	}
 
-	.glass-icon-btn {
+	.pill-btn-lime {
+		background: var(--badge-lime-bg);
+		color: var(--badge-lime-fg);
+		border-color: rgba(24, 24, 27, 0.08);
+		box-shadow: 0 6px 18px rgba(217, 249, 62, 0.35);
+	}
+
+	.pill-btn-lime:hover {
+		background: #cff326;
+	}
+
+	.pill-icon-btn {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 38px;
-		height: 38px;
-		border-radius: var(--r-ctrl);
+		width: 36px;
+		height: 36px;
+		border-radius: var(--r-pill);
+		border: 1px solid var(--bento-border);
+		background: var(--surface-2);
 		color: var(--label-2);
-		background: rgba(255, 255, 255, 0.07);
-		box-shadow:
-			inset 0 0.5px 0 rgba(255, 255, 255, 0.24),
-			inset 0 0 0 0.5px rgba(255, 255, 255, 0.09);
+		cursor: pointer;
 		transition:
 			color var(--dur-fast) var(--ease-out),
 			background var(--dur-fast) var(--ease-out),
 			transform var(--dur-fast) var(--ease-out);
 	}
 
-	.glass-icon-btn:hover {
+	.pill-icon-btn:hover {
 		color: var(--label);
-		background: rgba(255, 255, 255, 0.13);
+		background: #eef0f4;
 	}
 
 	.lg-pressable:active {
 		transform: scale(0.96);
 	}
 
-	/* Main Workspace (Opaque Content Layer) */
-	.main-workspace {
+	/* Main Bento Grid */
+	.bento-workspace {
 		flex: 1;
 		min-height: 0;
 		min-width: 0;
 		display: grid;
 		grid-template-columns: 1.25fr 0.95fr;
 		grid-template-rows: minmax(0, 1fr);
-		gap: clamp(10px, 1.6vw, 18px);
+		gap: clamp(12px, 1.6vw, 16px);
 		align-items: stretch;
 	}
 
@@ -1668,11 +1586,7 @@
 
 	.stage-card,
 	.map-card {
-		background: var(--surface);
-		border: 1px solid var(--frame-border);
-		border-radius: var(--r-panel);
-		box-shadow: var(--card-shadow);
-		padding: clamp(14px, 2vw, 24px);
+		padding: clamp(16px, 2.2vw, 24px);
 		height: 100%;
 		min-height: 0;
 		overflow: hidden;
@@ -1682,13 +1596,12 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: space-between;
-		gap: clamp(10px, 1.6vh, 20px);
+		gap: clamp(10px, 1.6vh, 18px);
 	}
 
 	.stage-idle {
 		justify-content: center;
 		align-items: center;
-		min-height: 0;
 	}
 
 	.idle-text {
@@ -1702,6 +1615,12 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
+	}
+
+	.stage-title-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
 	}
 
 	.stage-caption {
@@ -1721,30 +1640,21 @@
 		color: var(--label-3);
 	}
 
-	.progress-pct {
-		font-weight: 700;
-		color: var(--tint);
-	}
-
 	.progress-track {
 		width: 100%;
-		height: 6px;
+		height: 7px;
 		border-radius: var(--r-pill);
-		background: rgba(255, 255, 255, 0.07);
+		background: var(--badge-slate-bg);
 		overflow: hidden;
 	}
 
 	.progress-fill {
 		height: 100%;
 		border-radius: inherit;
-		background: linear-gradient(90deg, var(--tint) 0%, var(--tint-hover) 100%);
-		box-shadow: 0 0 12px var(--tint-glow);
-		transition:
-			width var(--dur-normal) var(--ease-out),
-			background 240ms var(--ease-out);
+		transition: width var(--dur-normal) var(--ease-out);
 	}
 
-	/* Opaque Typing Area — strictly NO glass/blur/refraction */
+	/* Pure White Bento Typing Prompt */
 	.typing-prompt-surface {
 		flex: 1;
 		min-height: 0;
@@ -1753,8 +1663,8 @@
 		justify-content: center;
 		padding: clamp(14px, 2.2vw, 28px) clamp(12px, 2vw, 24px);
 		border-radius: var(--r-card);
-		background: var(--ground);
-		border: 1px solid rgba(255, 255, 255, 0.06);
+		background: var(--surface-inset);
+		border: 1px solid var(--bento-border);
 		cursor: text;
 		position: relative;
 		overflow: hidden;
@@ -1791,28 +1701,26 @@
 	}
 
 	.char-untyped {
-		color: rgba(244, 245, 247, 0.26);
+		color: rgba(24, 24, 27, 0.25);
 	}
 
 	.char-correct {
-		color: #ffffff;
-		text-shadow:
-			0 0 0.035em currentColor,
-			0 0 10px rgba(255, 255, 255, 0.22);
+		color: #18181b;
+		text-shadow: 0 0 0.025em currentColor;
 	}
 
 	.char-error {
-		color: var(--sys-red);
-		background: var(--sys-red-soft);
-		box-shadow: inset 0 -2px 0 var(--sys-red);
-		border-radius: 3px;
+		color: var(--badge-coral-fg);
+		background: var(--badge-coral-bg);
+		box-shadow: inset 0 -2px 0 var(--badge-coral-fg);
+		border-radius: 4px;
 	}
 
 	.char-extra {
-		color: #ff6b6b;
-		background: rgba(255, 77, 79, 0.22);
-		border-radius: 3px;
-		text-decoration: line-through rgba(255, 77, 79, 0.7);
+		color: var(--badge-coral-fg);
+		background: var(--badge-coral-bg);
+		border-radius: 4px;
+		text-decoration: line-through rgba(220, 38, 38, 0.65);
 	}
 
 	.fluid-caret {
@@ -1821,8 +1729,8 @@
 		left: 0;
 		width: 2.5px;
 		border-radius: 2px;
-		background: #ffffff;
-		box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
+		background: #18181b;
+		box-shadow: 0 0 8px rgba(24, 24, 27, 0.28);
 		pointer-events: none;
 		transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
 		animation: caret-blink 1.05s ease-in-out infinite;
@@ -1835,7 +1743,7 @@
 		}
 		50%,
 		100% {
-			opacity: 0.25;
+			opacity: 0.22;
 		}
 	}
 
@@ -1858,84 +1766,72 @@
 		color: var(--label-3);
 	}
 
-	.station-index {
-		font-weight: 600;
-		color: var(--label-2);
-	}
-
-	/* Finish Summary Card */
+	/* Finish Summary Card with Signature Mesh Gradient Hero */
 	.finish-card {
 		align-items: center;
 		justify-content: center;
 		text-align: center;
 	}
 
-	.finish-badge {
-		padding: 6px 16px;
-		border-radius: var(--r-pill);
-		background: var(--tint-soft);
-		color: var(--tint);
-		font-size: var(--t-headline);
+	.finish-hero-mesh {
+		width: 100%;
+		padding: 20px 18px;
+		border-radius: var(--r-card);
+		background: linear-gradient(135deg, #528b9e 0%, #244d5e 100%);
+		color: #ffffff;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.finish-hero-kpi {
+		display: flex;
+		align-items: baseline;
+		gap: 10px;
+	}
+
+	.finish-hero-unit {
+		font-family: var(--font-display);
+		font-size: 12px;
 		font-weight: 700;
+		letter-spacing: 0.06em;
+		opacity: 0.85;
 	}
 
 	.finish-stats-grid {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(84px, 1fr));
+		grid-template-columns: repeat(3, minmax(84px, 1fr));
 		gap: 10px;
 		width: 100%;
 	}
 
 	.finish-stat {
-		padding: 14px 10px;
+		padding: 12px 10px;
 		border-radius: var(--r-card);
 		background: var(--surface-2);
-		border: 0.5px solid var(--separator);
+		border: 1px solid var(--bento-border);
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
-	}
-
-	.finish-stat.primary {
-		border-color: var(--tint-glow);
-		background: var(--tint-soft);
+		align-items: center;
+		gap: 8px;
 	}
 
 	.finish-stat-label {
 		font-size: var(--t-caption-1);
-		color: var(--label-2);
-	}
-
-	.finish-stat-val {
-		font-size: var(--t-title-2);
-		font-weight: 700;
-		color: var(--label);
+		font-weight: 600;
+		color: var(--label-3);
 	}
 
 	.char-breakdown {
 		display: flex;
 		align-items: center;
+		justify-content: center;
+		flex-wrap: wrap;
 		gap: 8px;
-		font-size: var(--t-footnote);
-		color: var(--label-2);
 	}
 
-	.breakdown-nums {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		color: var(--label);
-	}
-
-	.bd-correct {
-		color: var(--tint);
-	}
-
-	.bd-error {
-		color: var(--sys-red);
-	}
-
-	/* Map Card */
+	/* Metro Map Bento Card */
 	.map-card {
 		gap: 14px;
 	}
@@ -1956,27 +1852,21 @@
 	}
 
 	.map-dot {
-		width: 8px;
-		height: 8px;
+		width: 9px;
+		height: 9px;
 		border-radius: 50%;
-		background: var(--tint);
 	}
 
 	.map-label {
 		color: var(--label-2);
 	}
 
-	.map-progress {
-		font-weight: 700;
-		color: var(--tint);
-	}
-
 	.map-canvas {
 		flex: 1;
 		min-height: 0;
 		border-radius: var(--r-card);
-		background: var(--ground);
-		border: 1px solid rgba(255, 255, 255, 0.06);
+		background: #f8fafc;
+		border: 1px solid var(--bento-border);
 		overflow: hidden;
 	}
 
@@ -1990,22 +1880,22 @@
 	.station-name {
 		font-family: var(--font);
 		font-size: 5.2px;
-		fill: #cbd5e1;
+		fill: #475569;
 		font-weight: 600;
 		paint-order: stroke fill;
-		stroke: #0a0b0e;
+		stroke: #f8fafc;
 		stroke-width: 2.2px;
 		stroke-linejoin: round;
 	}
 
 	.station-name.active-name {
-		fill: #ffffff;
+		fill: #18181b;
 		font-weight: 700;
 		font-size: 6.5px;
 	}
 
 	.station-name.passed-name {
-		fill: #94a3b8;
+		fill: #64748b;
 	}
 
 	.pulse-ring {
@@ -2028,7 +1918,7 @@
 		}
 	}
 
-	/* Modals (Liquid Glass Panels) */
+	/* Light Frosted Soft-Bento Modals */
 	.modal-overlay {
 		position: fixed;
 		inset: 0;
@@ -2036,8 +1926,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		overflow-y: auto;
 		padding: 20px;
-		background: rgba(5, 6, 8, 0.72);
+		background: rgba(242, 243, 245, 0.65);
 		-webkit-backdrop-filter: blur(8px);
 		backdrop-filter: blur(8px);
 	}
@@ -2045,10 +1936,10 @@
 	.modal-panel {
 		width: 100%;
 		max-width: 460px;
-		max-height: calc(100dvh - 24px);
-		overflow-y: auto;
-		padding: clamp(18px, 2.5vw, 26px);
-		border-radius: var(--r-panel);
+		margin: auto;
+		overflow: visible;
+		padding: clamp(20px, 2.5vw, 28px);
+		border-radius: var(--r-bento);
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
@@ -2063,6 +1954,7 @@
 		font-size: var(--t-title-2);
 		font-weight: 700;
 		color: var(--label);
+		letter-spacing: -0.02em;
 	}
 
 	.modal-header p {
@@ -2088,20 +1980,20 @@
 		color: var(--label-2);
 	}
 
-	.segmented-glass {
+	.segmented-bento {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 6px;
 		padding: 4px;
-		border-radius: var(--r-ctrl);
-		background: rgba(10, 11, 14, 0.55);
-		border: 0.5px solid var(--separator);
+		border-radius: var(--r-pill);
+		background: var(--badge-slate-bg);
+		border: 1px solid var(--bento-border);
 	}
 
 	.seg-btn {
-		min-height: 40px;
+		min-height: 38px;
 		border: 0;
-		border-radius: calc(var(--r-ctrl) - 2px);
+		border-radius: var(--r-pill);
 		background: transparent;
 		color: var(--label-2);
 		font-family: var(--font);
@@ -2115,9 +2007,9 @@
 	}
 
 	.seg-btn.selected {
-		background: var(--tint);
-		color: var(--on-tint);
-		box-shadow: 0 4px 12px var(--tint-glow);
+		background: var(--badge-lime-bg);
+		color: var(--badge-lime-fg);
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 	}
 
 	.custom-dropdown {
@@ -2129,8 +2021,8 @@
 		min-height: 44px;
 		padding: 10px 14px;
 		border-radius: var(--r-ctrl);
-		border: 0.5px solid var(--separator);
-		background: rgba(10, 11, 14, 0.55);
+		border: 1px solid var(--separator);
+		background: var(--surface);
 		color: var(--label);
 		font-family: var(--font);
 		font-size: var(--t-subhead);
@@ -2143,7 +2035,7 @@
 	}
 
 	.dropdown-trigger:hover {
-		border-color: rgba(255, 255, 255, 0.24);
+		border-color: rgba(24, 24, 27, 0.22);
 	}
 
 	.trigger-text {
@@ -2161,7 +2053,7 @@
 
 	.chevron {
 		font-size: 12px;
-		color: var(--label-2);
+		color: var(--label-3);
 		transition: transform var(--dur-fast) var(--ease-out);
 	}
 
@@ -2180,11 +2072,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		background: rgba(16, 19, 26, 0.97);
-		border: 1px solid rgba(255, 255, 255, 0.14);
-		box-shadow:
-			0 20px 48px rgba(0, 0, 0, 0.72),
-			inset 0 0.5px 0 rgba(255, 255, 255, 0.2);
+		background: #ffffff;
+		border: 1px solid rgba(0, 0, 0, 0.08);
+		box-shadow: 0 20px 48px rgba(15, 23, 42, 0.14);
 	}
 
 	.dropdown-menu.drop-up {
@@ -2196,7 +2086,7 @@
 		max-height: min(210px, 34dvh);
 		overflow-y: auto;
 		scrollbar-width: thin;
-		scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+		scrollbar-color: rgba(24, 24, 27, 0.18) transparent;
 	}
 
 	.dropdown-menu.scrollable::-webkit-scrollbar,
@@ -2211,7 +2101,7 @@
 
 	.dropdown-menu.scrollable::-webkit-scrollbar-thumb,
 	.records-list::-webkit-scrollbar-thumb {
-		background: rgba(255, 255, 255, 0.2);
+		background: rgba(24, 24, 27, 0.18);
 		border-radius: 999px;
 	}
 
@@ -2220,7 +2110,7 @@
 		min-height: 38px;
 		padding: 8px 12px;
 		border: 0;
-		border-radius: 8px;
+		border-radius: 9px;
 		background: transparent;
 		color: var(--label);
 		font-family: var(--font);
@@ -2234,12 +2124,12 @@
 	}
 
 	.dropdown-item:hover {
-		background: rgba(255, 255, 255, 0.08);
+		background: var(--badge-slate-bg);
 	}
 
 	.dropdown-item.selected {
-		background: var(--tint-soft);
-		color: var(--tint);
+		background: var(--badge-lime-bg);
+		color: var(--badge-lime-fg);
 		font-weight: 600;
 	}
 
@@ -2266,11 +2156,11 @@
 	.record-row {
 		padding: 12px 14px;
 		border-radius: var(--r-row);
-		background: rgba(10, 11, 14, 0.55);
-		border: 0.5px solid var(--separator);
+		background: var(--surface-2);
+		border: 1px solid var(--bento-border);
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 8px;
 	}
 
 	.rec-header {
@@ -2281,16 +2171,10 @@
 		font-size: var(--t-footnote);
 	}
 
-	.rec-lang {
-		color: var(--label-2);
-		font-size: var(--t-caption-1);
-	}
-
 	.rec-stats {
 		display: flex;
-		gap: 16px;
-		font-size: var(--t-footnote);
-		color: var(--label-2);
+		gap: 8px;
+		flex-wrap: wrap;
 	}
 
 	.rec-date {
@@ -2305,45 +2189,37 @@
 	}
 
 	@media (max-width: 900px) {
-		.main-workspace {
+		.bento-workspace {
 			grid-template-columns: 1fr;
 			grid-template-rows: minmax(0, 1.1fr) minmax(0, 0.9fr);
 		}
 	}
 
 	@media (max-width: 600px) {
-		.app-shell {
+		.bento-shell {
 			padding: 8px;
 		}
-		.outer-frame {
-			padding: 10px;
-			border-radius: 18px;
-			gap: 10px;
-		}
-		.toolbar {
+		.bento-header {
+			padding: 10px 12px;
+			border-radius: 20px;
 			gap: 8px;
-			padding: 8px 10px;
-			border-radius: 16px;
 		}
 		.brand-title {
 			font-size: 15px;
 		}
-		.metrics-strip {
-			gap: 8px;
-			padding: 4px 10px;
+		.kpi-strip {
+			gap: 6px;
 		}
-		.metric-label {
-			font-size: 11px;
+		.kpi-pill {
+			padding: 4px 8px;
+			gap: 6px;
 		}
-		.metric-value {
-			font-size: 12px;
-		}
-		.glass-btn {
+		.pill-btn {
 			min-height: 32px;
 			padding: 5px 10px;
 			font-size: 12px;
 		}
-		.glass-icon-btn {
+		.pill-icon-btn {
 			width: 32px;
 			height: 32px;
 		}
@@ -2351,7 +2227,7 @@
 			font-size: clamp(20px, 5.2vw, 30px);
 		}
 		.finish-stats-grid {
-			grid-template-columns: repeat(2, 1fr);
+			grid-template-columns: 1fr;
 		}
 	}
 
