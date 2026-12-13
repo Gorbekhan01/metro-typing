@@ -96,11 +96,6 @@
 	let caretY = $state(0);
 	let caretHeight = $state(36);
 	let caretVisible = $state(false);
-	let typingInputRef = $state<HTMLInputElement | null>(null);
-	let hiddenInputRef = $state<HTMLInputElement | null>(null);
-	let typingInputRef = $state(null);
-	/** @type {HTMLInputElement | null} */
-	let hiddenInputRef = $state(null);
 
 	let targetStation = $derived(currentLine.stations[currentIndex]);
 
@@ -121,9 +116,6 @@
 
 	/** @param {number} idx */
 	function getCharClass(idx) {
-	function getEnglishCharClass(_char: string, idx: number): string {
-	/** @param {string} _char @param {number} idx */
-	function getEnglishCharClass(_char, idx) {
 		if (idx >= typedText.length) return 'char-untyped';
 		const typedCh = normalizeChar(typedText[idx] || '');
 		const targetCh = normalizeChar(targetStationName[idx] || '');
@@ -334,12 +326,6 @@
 
 		tick().then(() => {
 			hiddenInputRef?.focus();
-			focusActiveInput();
-			if (lang === 'en') {
-				hiddenInputRef?.focus();
-			} else {
-				typingInputRef?.focus();
-			}
 		});
 	}
 
@@ -380,7 +366,6 @@
 		typedText = val;
 
 		if (normalizeChar(val.trim()) === normalizeChar(targetStationName.trim())) {
-		if (val.trim().toLowerCase() === targetStationName.trim().toLowerCase()) {
 			completedCharsCount += targetStationName.length;
 			const interchanges = getInterchangeLines(targetStationName, currentLine.id, lang);
 
@@ -441,12 +426,6 @@
 		resumeClock();
 		await tick();
 		hiddenInputRef?.focus();
-		focusActiveInput();
-		if (lang === 'en') {
-			hiddenInputRef?.focus();
-		} else {
-			typingInputRef?.focus();
-		}
 	}
 
 	async function continueSameLine() {
@@ -455,12 +434,6 @@
 		resumeClock();
 		await tick();
 		hiddenInputRef?.focus();
-		focusActiveInput();
-		if (lang === 'en') {
-			hiddenInputRef?.focus();
-		} else {
-			typingInputRef?.focus();
-		}
 	}
 
 	async function reverseDirectionAndContinue() {
@@ -470,12 +443,6 @@
 		resumeClock();
 		await tick();
 		hiddenInputRef?.focus();
-		focusActiveInput();
-		if (lang === 'en') {
-			hiddenInputRef?.focus();
-		} else {
-			typingInputRef?.focus();
-		}
 	}
 
 	function finishCourse() {
@@ -1418,20 +1385,12 @@
 		background: rgba(255, 77, 79, 0.22);
 		border-radius: 3px;
 		text-decoration: line-through rgba(255, 77, 79, 0.7);
+	}
+
 	.trigger-text {
 		display: inline-flex;
 		align-items: center;
 		gap: 8px;
-	}
-
-	.char-correct {
-		color: #ffffff;
-		opacity: 1;
-	}
-
-	.char-error {
-		color: #e5484d;
-		opacity: 1;
 	}
 
 	.char-untyped {
@@ -1471,8 +1430,6 @@
 		}
 	}
 
-	.hidden-typing-input {
-	.dropdown-menu {
 	.hidden-typing-input {
 		position: absolute;
 		top: 0;
