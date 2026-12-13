@@ -76,8 +76,11 @@
 	// Typing stats
 	/** @type {number | null} */
 	let startTime = $state(null);
-	let totalCharsTyped = $state(0);
-	let correctCharsTyped = $state(0);
+	let accumulatedMs = $state(0);
+	let timerStarted = $state(false);
+	let totalKeystrokes = $state(0);
+	let correctKeystrokes = $state(0);
+	let completedCharsCount = $state(0);
 	let elapsedTime = $state(0);
 	/** @type {any} */
 	let timerInterval = $state(null);
@@ -116,10 +119,31 @@
 			: ((currentLine.stations.length - 1 - currentIndex) / (currentLine.stations.length - 1)) * 100
 	);
 
-	let wpm = $derived(elapsedTime > 0 ? Math.round(correctCharsTyped / 5 / (elapsedTime / 60)) : 0);
-	let accuracy = $derived(
-		totalCharsTyped > 0 ? Math.round((correctCharsTyped / totalCharsTyped) * 100) : 100
+	let totalTypedChars = $derived(completedCharsCount + typedText.length);
+
+	let uncorrectedErrors = $derived.by(() => {
+		const minLen = Math.min(typedText.length, targetStationName.length);
+		let errors = Math.max(0, typedText.length - targetStationName.length);
+		for (let i = 0; i < minLen; i++) {
+			if ((typedText[i] || '').toLowerCase() !== (targetStationName[i] || '').toLowerCase()) {
+				errors++;
+			}
+		}
+		return errors;
+	});
+
+	let elapsedMinutes = $derived(elapsedTime > 0 ? elapsedTime / 60 : 0);
+	let rawWpmExact = $derived(elapsedMinutes > 0 ? totalTypedChars / 5 / elapsedMinutes : 0);
+	let rawWpm = $derived(Math.round(rawWpmExact));
+	let wpm = $derived(
+		elapsedMinutes > 0
+			? Math.round(Math.max(0, rawWpmExact - uncorrectedErrors / elapsedMinutes))
+			: 0
 	);
+	let accuracy = $derived(
+		totalKeystrokes > 0 ? Math.round((correctKeystrokes / totalKeystrokes) * 100) : 100
+	);
+	let incorrectKeystrokes = $derived(Math.max(0, totalKeystrokes - correctKeystrokes));
 
 	let isError = $derived(
 		typedText.length > 0 && !targetStationName.toLowerCase().startsWith(typedText.toLowerCase())
@@ -133,8 +157,46 @@
 		selectedStartLine.stations[selectedStartStationIndex] || selectedStartLine.stations[0]
 	);
 
+	function stopTimerInterval() {
+		if (timerInterval) {
+			clearInterval(timerInterval);
+			timerInterval = null;
+		}
+	}
+
+	function pauseClock() {
+		if (timerStarted && startTime !== null) {
+			accumulatedMs += Date.now() - startTime;
+			startTime = null;
+			elapsedTime = Math.floor(accumulatedMs / 1000);
+		}
+	}
+
+	function resumeClock() {
+		if (timerStarted && startTime === null && !gameFinished && !isPaused) {
+			startTime = Date.now();
+		}
+	}
+
+	function ensureTimerStarted() {
+		if (timerStarted) return;
+		timerStarted = true;
+		accumulatedMs = 0;
+		startTime = Date.now();
+		stopTimerInterval();
+		timerInterval = setInterval(() => {
+			if (!timerStarted || gameFinished || showCollisionModal || showLineEndModal || isPaused) {
+				return;
+			}
+			if (startTime !== null) {
+				const totalMs = accumulatedMs + (Date.now() - startTime);
+				elapsedTime = Math.floor(totalMs / 1000);
+			}
+		}, 250);
+	}
+
 	function resetGame() {
-		if (timerInterval) clearInterval(timerInterval);
+		stopTimerInterval();
 		showStartModal = true;
 		showRecordsModal = false;
 		showLineEndModal = false;
@@ -142,9 +204,13 @@
 		gameFinished = false;
 		typedText = '';
 		isPaused = false;
+		timerStarted = false;
+		startTime = null;
+		accumulatedMs = 0;
 		elapsedTime = 0;
-		totalCharsTyped = 0;
-		correctCharsTyped = 0;
+		totalKeystrokes = 0;
+		correctKeystrokes = 0;
+		completedCharsCount = 0;
 	}
 
 	function openRecordsModal() {
@@ -160,6 +226,7 @@
 	}
 
 	function startJourney() {
+		stopTimerInterval();
 		currentLineIndex = selectedStartLineIndex;
 		currentIndex = selectedStartStationIndex;
 		direction = 1;
@@ -168,17 +235,13 @@
 		isPaused = false;
 		showStartModal = false;
 		showLineEndModal = false;
-		startTime = Date.now();
-		totalCharsTyped = 0;
-		correctCharsTyped = 0;
+		timerStarted = false;
+		startTime = null;
+		accumulatedMs = 0;
+		totalKeystrokes = 0;
+		correctKeystrokes = 0;
+		completedCharsCount = 0;
 		elapsedTime = 0;
-
-		if (timerInterval) clearInterval(timerInterval);
-		timerInterval = setInterval(() => {
-			if (startTime && !gameFinished && !showCollisionModal && !showLineEndModal && !isPaused) {
-				elapsedTime = Math.floor((Date.now() - startTime) / 1000);
-			}
-		}, 1000);
 
 		tick().then(() => {
 			if (lang === 'en') {
@@ -190,25 +253,47 @@
 	}
 
 	function togglePause() {
-		isPaused = !isPaused;
+		if (!isPaused) {
+			pauseClock();
+			isPaused = true;
+		} else {
+			isPaused = false;
+			resumeClock();
+		}
 	}
 
 	/** @param {any} e */
 	function handleInput(e) {
 		if (gameFinished || showCollisionModal || showLineEndModal || isPaused) return;
 		const val = e.target.value;
-		totalCharsTyped++;
+		const prevLen = typedText.length;
 
-		if (targetStationName.toLowerCase().startsWith(val.toLowerCase())) {
-			correctCharsTyped++;
+		if (val.length > 0 && !timerStarted) {
+			ensureTimerStarted();
+		}
+
+		if (val.length > prevLen) {
+			const added = val.slice(prevLen);
+			for (let offset = 0; offset < added.length; offset++) {
+				const idx = prevLen + offset;
+				totalKeystrokes++;
+				if (
+					idx < targetStationName.length &&
+					added[offset].toLowerCase() === (targetStationName[idx] || '').toLowerCase()
+				) {
+					correctKeystrokes++;
+				}
+			}
 		}
 
 		typedText = val;
 
 		if (val.trim().toLowerCase() === targetStationName.trim().toLowerCase()) {
+			completedCharsCount += targetStationName.length;
 			const interchanges = getInterchangeLines(targetStationName, currentLine.id, lang);
 
 			if (interchanges.length > 0) {
+				pauseClock();
 				pendingStationName = targetStationName;
 				interchangeOptions = interchanges;
 				showCollisionModal = true;
@@ -226,6 +311,7 @@
 			currentIndex = nextIndex;
 			typedText = '';
 		} else {
+			pauseClock();
 			showLineEndModal = true;
 			typedText = '';
 		}
@@ -260,6 +346,7 @@
 		}
 		showCollisionModal = false;
 		typedText = '';
+		resumeClock();
 		await tick();
 		if (lang === 'en') {
 			hiddenInputRef?.focus();
@@ -271,6 +358,7 @@
 	async function continueSameLine() {
 		showCollisionModal = false;
 		advanceStation();
+		resumeClock();
 		await tick();
 		if (lang === 'en') {
 			hiddenInputRef?.focus();
@@ -283,6 +371,7 @@
 		showLineEndModal = false;
 		direction = direction * -1;
 		advanceStation();
+		resumeClock();
 		await tick();
 		if (lang === 'en') {
 			hiddenInputRef?.focus();
@@ -292,9 +381,10 @@
 	}
 
 	function finishCourse() {
+		pauseClock();
 		showLineEndModal = false;
 		gameFinished = true;
-		if (timerInterval) clearInterval(timerInterval);
+		stopTimerInterval();
 
 		if (typeof window !== 'undefined') {
 			const record = {
@@ -607,11 +697,33 @@
 			{:else if gameFinished}
 				<div class="finish-screen" transition:fade>
 					<h2>{t.congrats}</h2>
-					<p>
-						{t.speed}: <strong>{wpm} WPM</strong> | {t.accuracy}: <strong>{accuracy}%</strong> | {t.time}:
-						<strong>{elapsedTime}s</strong>
-					</p>
-					<button onclick={resetGame} class="restart-btn">{t.restart}</button>
+					<div class="summary-grid">
+						<div class="summary-card primary">
+							<span class="summary-label">Net WPM</span>
+							<strong class="summary-value">{wpm}</strong>
+						</div>
+						<div class="summary-card">
+							<span class="summary-label">Raw WPM</span>
+							<strong class="summary-value">{rawWpm}</strong>
+						</div>
+						<div class="summary-card">
+							<span class="summary-label">{t.accuracy}</span>
+							<strong class="summary-value">{accuracy}%</strong>
+						</div>
+						<div class="summary-card">
+							<span class="summary-label">{t.time}</span>
+							<strong class="summary-value">{elapsedTime}s</strong>
+						</div>
+					</div>
+					<div class="char-breakdown">
+						<span>کاراکترها (صحیح / غلط / کل):</span>
+						<strong class="breakdown-nums">
+							<span class="bd-correct">{correctKeystrokes}</span> /
+							<span class="bd-error">{incorrectKeystrokes}</span> /
+							<span>{totalKeystrokes}</span>
+						</strong>
+					</div>
+					<button onclick={resetGame} class="glass-restart-btn">{t.restart}</button>
 				</div>
 			{/if}
 		</div>
@@ -1223,20 +1335,98 @@
 
 	.finish-screen {
 		text-align: center;
-		background: #181818;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
-		padding: 40px;
-		border-radius: 12px;
+		background: #14161c;
+		box-shadow:
+			0 0 0 1px rgba(255, 255, 255, 0.08),
+			0 16px 40px rgba(0, 0, 0, 0.45);
+		padding: 32px 28px;
+		border-radius: 18px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 20px;
 	}
 	.finish-screen h2 {
-		color: #398e4a;
-		margin-bottom: 12px;
-		font-size: 1.8rem;
+		color: #a3e635;
+		margin: 0;
+		font-size: 1.65rem;
 	}
-	.finish-screen p {
-		color: #888888;
-		margin-bottom: 24px;
-		font-size: 1.1rem;
+	.summary-grid {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(100px, 1fr));
+		gap: 12px;
+		width: 100%;
+	}
+	.summary-card {
+		background: #1b1e26;
+		border: 1px solid rgba(255, 255, 255, 0.07);
+		border-radius: 12px;
+		padding: 14px 10px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		font-variant-numeric: tabular-nums;
+	}
+	.summary-card.primary {
+		border-color: rgba(163, 230, 53, 0.35);
+		background: rgba(163, 230, 53, 0.08);
+	}
+	.summary-label {
+		font-size: 0.8rem;
+		color: #9ca3af;
+	}
+	.summary-value {
+		font-size: 1.55rem;
+		color: #f4f5f7;
+	}
+	.summary-card.primary .summary-value {
+		color: #a3e635;
+	}
+	.char-breakdown {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		font-size: 0.92rem;
+		color: #9ca3af;
+		font-variant-numeric: tabular-nums;
+	}
+	.bd-correct {
+		color: #a3e635;
+	}
+	.bd-error {
+		color: #ff4d4f;
+	}
+	.glass-restart-btn {
+		position: relative;
+		min-height: 44px;
+		padding: 10px 26px;
+		border-radius: 12px;
+		border: 0;
+		background: rgba(163, 230, 53, 0.88);
+		color: #091102;
+		font-family: inherit;
+		font-size: 0.98rem;
+		font-weight: 700;
+		cursor: pointer;
+		-webkit-backdrop-filter: blur(20px) saturate(160%);
+		backdrop-filter: blur(20px) saturate(160%);
+		box-shadow:
+			inset 0 1px 0 rgba(255, 255, 255, 0.55),
+			0 8px 24px rgba(163, 230, 53, 0.28);
+		transition:
+			transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+			background 150ms ease;
+	}
+	.glass-restart-btn:hover {
+		background: rgba(190, 242, 100, 0.95);
+	}
+	.glass-restart-btn:active {
+		transform: scale(0.96);
+	}
+	@media (max-width: 600px) {
+		.summary-grid {
+			grid-template-columns: repeat(2, 1fr);
+		}
 	}
 
 	.restart-btn {
