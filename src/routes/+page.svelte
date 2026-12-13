@@ -135,6 +135,99 @@
 
 	let targetStation = $derived<MetroStation | undefined>(currentLine.stations[currentIndex]);
 
+	interface ThemePalette {
+		tint: string;
+		tintHover: string;
+		tintSoft: string;
+		tintGlow: string;
+		onTint: string;
+		ambientGlow: string;
+	}
+
+	const defaultLimeTheme: ThemePalette = {
+		tint: '#a3e635',
+		tintHover: '#bef264',
+		tintSoft: 'rgba(163, 230, 53, 0.14)',
+		tintGlow: 'rgba(163, 230, 53, 0.24)',
+		onTint: '#091102',
+		ambientGlow: 'rgba(163, 230, 53, 0.10)'
+	};
+
+	const pausedAmberTheme: ThemePalette = {
+		tint: '#f59e0b',
+		tintHover: '#fbbf24',
+		tintSoft: 'rgba(245, 158, 11, 0.15)',
+		tintGlow: 'rgba(245, 158, 11, 0.25)',
+		onTint: '#140c02',
+		ambientGlow: 'rgba(245, 158, 11, 0.10)'
+	};
+
+	const lineThemes: Record<number, ThemePalette> = {
+		1: {
+			tint: '#f43f5e',
+			tintHover: '#fb7185',
+			tintSoft: 'rgba(244, 63, 94, 0.15)',
+			tintGlow: 'rgba(244, 63, 94, 0.26)',
+			onTint: '#ffffff',
+			ambientGlow: 'rgba(244, 63, 94, 0.11)'
+		},
+		2: {
+			tint: '#3b82f6',
+			tintHover: '#60a5fa',
+			tintSoft: 'rgba(59, 130, 246, 0.16)',
+			tintGlow: 'rgba(59, 130, 246, 0.26)',
+			onTint: '#ffffff',
+			ambientGlow: 'rgba(59, 130, 246, 0.11)'
+		},
+		3: {
+			tint: '#38bdf8',
+			tintHover: '#7dd3fc',
+			tintSoft: 'rgba(56, 189, 248, 0.15)',
+			tintGlow: 'rgba(56, 189, 248, 0.25)',
+			onTint: '#041621',
+			ambientGlow: 'rgba(56, 189, 248, 0.11)'
+		},
+		4: {
+			tint: '#facc15',
+			tintHover: '#fde047',
+			tintSoft: 'rgba(250, 204, 21, 0.15)',
+			tintGlow: 'rgba(250, 204, 21, 0.24)',
+			onTint: '#171202',
+			ambientGlow: 'rgba(250, 204, 21, 0.10)'
+		},
+		5: {
+			tint: '#22c55e',
+			tintHover: '#4ade80',
+			tintSoft: 'rgba(34, 197, 94, 0.15)',
+			tintGlow: 'rgba(34, 197, 94, 0.25)',
+			onTint: '#04160b',
+			ambientGlow: 'rgba(34, 197, 94, 0.11)'
+		},
+		6: {
+			tint: '#f472b6',
+			tintHover: '#f9a8d4',
+			tintSoft: 'rgba(244, 114, 182, 0.15)',
+			tintGlow: 'rgba(244, 114, 182, 0.25)',
+			onTint: '#1f0614',
+			ambientGlow: 'rgba(244, 114, 182, 0.10)'
+		},
+		7: {
+			tint: '#a855f7',
+			tintHover: '#c084fc',
+			tintSoft: 'rgba(168, 85, 247, 0.16)',
+			tintGlow: 'rgba(168, 85, 247, 0.26)',
+			onTint: '#ffffff',
+			ambientGlow: 'rgba(168, 85, 247, 0.11)'
+		}
+	};
+
+	let activeTheme = $derived.by<ThemePalette>(() => {
+		if (isPaused) return pausedAmberTheme;
+		if (showStartModal) return lineThemes[selectedStartLine.id] ?? defaultLimeTheme;
+		if (gameFinished) return defaultLimeTheme;
+		return lineThemes[currentLine.id] ?? defaultLimeTheme;
+	});
+
 	const getStationName = (station: MetroStation): string =>
 		lang === 'en' ? station.nameEn : station.nameFa;
 
@@ -605,7 +698,11 @@
 
 <svelte:window onkeydown={handleWindowKeydown} />
 
-<div class="app-shell" dir="rtl">
+<div
+	class="app-shell"
+	dir="rtl"
+	style="--tint: {activeTheme.tint}; --tint-hover: {activeTheme.tintHover}; --tint-soft: {activeTheme.tintSoft}; --tint-glow: {activeTheme.tintGlow}; --on-tint: {activeTheme.onTint}; --ambient-glow: {activeTheme.ambientGlow};"
+>
 	<div class="outer-frame">
 		<!-- Top Floating Liquid Glass Toolbar (Functional Layer) -->
 		<header class="toolbar-wrap">
@@ -862,7 +959,7 @@
 										cy={station.y}
 										r={i === currentIndex ? 5.5 : 3.2}
 										fill={i === currentIndex
-											? '#A3E635'
+											? activeTheme.tint
 											: i < currentIndex
 												? currentLine.color
 												: '#525866'}
@@ -888,7 +985,7 @@
 								cy={targetStation.y}
 								r="9.5"
 								fill="none"
-								stroke="#A3E635"
+								stroke={activeTheme.tint}
 								stroke-width="1.6"
 								class="pulse-ring"
 							/>
@@ -1228,6 +1325,21 @@
 		direction: rtl;
 		text-align: right;
 		font-family: var(--font);
+		position: relative;
+	}
+
+	.app-shell::before {
+		content: '';
+		position: fixed;
+		inset: 0;
+		z-index: 0;
+		pointer-events: none;
+		background: radial-gradient(
+			840px 520px at 18% -4%,
+			var(--ambient-glow, rgba(163, 230, 53, 0.08)),
+			transparent 62%
+		);
+		transition: background 320ms var(--ease-out);
 	}
 
 	/* Metallic / lit outer frame border */
@@ -1260,7 +1372,7 @@
 			145deg,
 			rgba(255, 255, 255, 0.22) 0%,
 			rgba(255, 255, 255, 0.04) 38%,
-			rgba(163, 230, 53, 0.14) 100%
+			var(--tint-soft) 100%
 		);
 		-webkit-mask:
 			linear-gradient(#000 0 0) content-box,
@@ -1544,9 +1656,11 @@
 	.progress-fill {
 		height: 100%;
 		border-radius: inherit;
-		background: linear-gradient(90deg, #84cc16 0%, var(--tint) 100%);
+		background: linear-gradient(90deg, var(--tint) 0%, var(--tint-hover) 100%);
 		box-shadow: 0 0 12px var(--tint-glow);
-		transition: width var(--dur-normal) var(--ease-out);
+		transition:
+			width var(--dur-normal) var(--ease-out),
+			background 240ms var(--ease-out);
 	}
 
 	/* Opaque Typing Area — strictly NO glass/blur/refraction */
@@ -1603,7 +1717,7 @@
 		color: var(--tint);
 		text-shadow:
 			0 0 0.035em currentColor,
-			0 0 12px rgba(163, 230, 53, 0.25);
+			0 0 12px var(--tint-glow);
 	}
 
 	.char-error {
@@ -1626,7 +1740,7 @@
 		width: 2.5px;
 		border-radius: 2px;
 		background: var(--tint);
-		box-shadow: 0 0 10px rgba(163, 230, 53, 0.65);
+		box-shadow: 0 0 10px var(--tint-glow);
 		pointer-events: none;
 		transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
 		animation: caret-blink 1.05s ease-in-out infinite;
@@ -1701,8 +1815,8 @@
 	}
 
 	.finish-stat.primary {
-		border-color: rgba(163, 230, 53, 0.35);
-		background: rgba(163, 230, 53, 0.08);
+		border-color: var(--tint-glow);
+		background: var(--tint-soft);
 	}
 
 	.finish-stat-label {
