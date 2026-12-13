@@ -67,10 +67,6 @@
 	let showRecordsModal = $state(false);
 	let storedRecords = $state<TypingRecord[]>([]);
 
-	// Custom dropdown open states
-	let isLineDropdownOpen = $state(false);
-	let isStationDropdownOpen = $state(false);
-
 	// Line collision / interchange popup state
 	let showCollisionModal = $state(false);
 	let interchangeOptions = $state<MetroLine[]>([]);
@@ -400,11 +396,6 @@
 
 	function handleWindowKeydown(e: KeyboardEvent): void {
 		if (e.key !== 'Escape') return;
-		if (isLineDropdownOpen || isStationDropdownOpen) {
-			isLineDropdownOpen = false;
-			isStationDropdownOpen = false;
-			return;
-		}
 		if (showRecordsModal) {
 			showRecordsModal = false;
 			return;
@@ -498,8 +489,6 @@
 		isPaused = false;
 		showStartModal = false;
 		showLineEndModal = false;
-		isLineDropdownOpen = false;
-		isStationDropdownOpen = false;
 		timerStarted = false;
 		startTime = null;
 		accumulatedMs = 0;
@@ -1071,85 +1060,42 @@
 				</div>
 
 				<div class="modal-form-group">
-					<label class="form-label" for="line-dropdown-trigger">{t.selectLineLabel}</label>
-					<div class="custom-dropdown">
-						<button
-							id="line-dropdown-trigger"
-							type="button"
-							class="dropdown-trigger glass-control lg-pressable"
-							onclick={() => {
-								isLineDropdownOpen = !isLineDropdownOpen;
-								isStationDropdownOpen = false;
+					<label class="form-label" for="line-select">{t.selectLineLabel}</label>
+					<div class="select-wrap">
+						<span class="color-indicator select-dot" style="background: {selectedStartLine.color}"></span>
+						<select
+							id="line-select"
+							class="native-select has-dot"
+							value={selectedStartLineIndex}
+							onchange={(e) => {
+								selectedStartLineIndex = Number((e.currentTarget as HTMLSelectElement).value);
+								selectedStartStationIndex = 0;
 							}}
 						>
-							<span class="trigger-text">
-								<span class="color-indicator" style="background: {selectedStartLine.color}"></span>
-								{getLineName(selectedStartLine)}
-							</span>
-							<span class="chevron" class:open={isLineDropdownOpen}>▾</span>
-						</button>
-
-						{#if isLineDropdownOpen}
-							<div
-								class="dropdown-menu glass glass-text"
-								transition:fade={{ duration: 130 }}
-							>
-								{#each metroLines as line, i (line.id)}
-									<button
-										type="button"
-										class="dropdown-item"
-										class:selected={i === selectedStartLineIndex}
-										onclick={() => {
-											selectedStartLineIndex = i;
-											selectedStartStationIndex = 0;
-											isLineDropdownOpen = false;
-										}}
-									>
-										<span class="color-indicator" style="background: {line.color}"></span>
-										<span>{getLineName(line)}</span>
-									</button>
-								{/each}
-							</div>
-						{/if}
+							{#each metroLines as line, i (line.id)}
+								<option value={i}>{getLineName(line)}</option>
+							{/each}
+						</select>
+						<span class="select-chevron" aria-hidden="true">▾</span>
 					</div>
 				</div>
 
 				<div class="modal-form-group">
-					<label class="form-label" for="station-dropdown-trigger">{t.selectStationLabel}</label>
-					<div class="custom-dropdown">
-						<button
-							id="station-dropdown-trigger"
-							type="button"
-							class="dropdown-trigger glass-control lg-pressable"
-							onclick={() => {
-								isStationDropdownOpen = !isStationDropdownOpen;
-								isLineDropdownOpen = false;
+					<label class="form-label" for="station-select">{t.selectStationLabel}</label>
+					<div class="select-wrap">
+						<select
+							id="station-select"
+							class="native-select"
+							value={selectedStartStationIndex}
+							onchange={(e) => {
+								selectedStartStationIndex = Number((e.currentTarget as HTMLSelectElement).value);
 							}}
 						>
-							<span class="trigger-text">{getStationName(selectedStartStation)}</span>
-							<span class="chevron" class:open={isStationDropdownOpen}>▾</span>
-						</button>
-
-						{#if isStationDropdownOpen}
-							<div
-								class="dropdown-menu scrollable glass glass-text"
-								transition:fade={{ duration: 130 }}
-							>
-								{#each selectedStartLine.stations as station, i (i)}
-									<button
-										type="button"
-										class="dropdown-item"
-										class:selected={i === selectedStartStationIndex}
-										onclick={() => {
-											selectedStartStationIndex = i;
-											isStationDropdownOpen = false;
-										}}
-									>
-										{getStationName(station)}
-									</button>
-								{/each}
-							</div>
-						{/if}
+							{#each selectedStartLine.stations as station, i (i)}
+								<option value={i}>{getStationName(station)}</option>
+							{/each}
+						</select>
+						<span class="select-chevron" aria-hidden="true">▾</span>
 					</div>
 				</div>
 
@@ -1745,10 +1691,10 @@
 	}
 
 	.char-correct {
-		color: var(--tint);
+		color: #ffffff;
 		text-shadow:
 			0 0 0.035em currentColor,
-			0 0 12px var(--tint-glow);
+			0 0 10px rgba(255, 255, 255, 0.22);
 	}
 
 	.char-error {
@@ -1771,8 +1717,8 @@
 		left: 0;
 		width: 2.5px;
 		border-radius: 2px;
-		background: var(--tint);
-		box-shadow: 0 0 10px var(--tint-glow);
+		background: #ffffff;
+		box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
 		pointer-events: none;
 		transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
 		animation: caret-blink 1.05s ease-in-out infinite;
@@ -2066,36 +2012,55 @@
 		box-shadow: 0 4px 12px var(--tint-glow);
 	}
 
-	.custom-dropdown {
+	.select-wrap {
 		position: relative;
+		display: flex;
+		align-items: center;
 	}
 
-	.dropdown-trigger {
+	.native-select {
 		width: 100%;
 		min-height: 44px;
-		padding: 10px 14px;
+		padding: 10px 14px 10px 36px;
 		border-radius: var(--r-ctrl);
 		border: 0.5px solid var(--separator);
-		background: rgba(10, 11, 14, 0.55);
+		background: rgba(10, 11, 14, 0.72);
 		color: var(--label);
 		font-family: var(--font);
 		font-size: var(--t-subhead);
 		font-weight: 500;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
+		appearance: none;
+		-webkit-appearance: none;
+		color-scheme: dark;
 		cursor: pointer;
 		transition: border-color var(--dur-fast) var(--ease-out);
 	}
 
-	.dropdown-trigger:hover {
-		border-color: rgba(255, 255, 255, 0.22);
+	.native-select.has-dot {
+		padding-right: 34px;
 	}
 
-	.trigger-text {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
+	.native-select:hover {
+		border-color: rgba(255, 255, 255, 0.24);
+	}
+
+	.native-select option {
+		background: #14171f;
+		color: #f4f5f7;
+	}
+
+	.select-dot {
+		position: absolute;
+		right: 14px;
+		pointer-events: none;
+	}
+
+	.select-chevron {
+		position: absolute;
+		left: 14px;
+		font-size: 12px;
+		color: var(--label-2);
+		pointer-events: none;
 	}
 
 	.color-indicator {
@@ -2103,62 +2068,6 @@
 		height: 10px;
 		border-radius: 50%;
 		flex: none;
-	}
-
-	.chevron {
-		font-size: 12px;
-		color: var(--label-2);
-		transition: transform var(--dur-fast) var(--ease-out);
-	}
-
-	.chevron.open {
-		transform: rotate(180deg);
-	}
-
-	.dropdown-menu {
-		position: absolute;
-		top: calc(100% + 6px);
-		left: 0;
-		right: 0;
-		z-index: 30;
-		border-radius: var(--r-row);
-		padding: 6px;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-
-	.dropdown-menu.scrollable {
-		max-height: 220px;
-		overflow-y: auto;
-	}
-
-	.dropdown-item {
-		width: 100%;
-		min-height: 38px;
-		padding: 8px 12px;
-		border: 0;
-		border-radius: 8px;
-		background: transparent;
-		color: var(--label);
-		font-family: var(--font);
-		font-size: var(--t-footnote);
-		text-align: right;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		cursor: pointer;
-		transition: background var(--dur-fast) var(--ease-out);
-	}
-
-	.dropdown-item:hover {
-		background: rgba(255, 255, 255, 0.08);
-	}
-
-	.dropdown-item.selected {
-		background: var(--tint-soft);
-		color: var(--tint);
-		font-weight: 600;
 	}
 
 	.modal-cta {
