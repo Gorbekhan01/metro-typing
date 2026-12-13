@@ -4,6 +4,7 @@
 	import type { LanguageMode, MetroLine, MetroStation, TypingRecord } from '$lib/types';
 	import { fade, fly } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
+	import { Tween } from 'svelte/motion';
 	import { tick } from 'svelte';
 
 	let lang = $state<LanguageMode>('fa');
@@ -373,8 +374,48 @@
 	);
 	let incorrectKeystrokes = $derived(Math.max(0, totalKeystrokes - correctKeystrokes));
 
-	let viewBoxX = $derived(targetStation ? targetStation.x - 100 : 0);
-	let viewBoxY = $derived(targetStation ? targetStation.y - 100 : 0);
+	const camX = new Tween(metroLines[0].stations[0].x - 100, { duration: 420, easing: cubicOut });
+	const camY = new Tween(metroLines[0].stations[0].y - 100, { duration: 420, easing: cubicOut });
+
+	$effect(() => {
+		if (targetStation) {
+			const reduced =
+				typeof window !== 'undefined' &&
+				window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+			void camX.set(targetStation.x - 100, reduced ? { duration: 0 } : undefined);
+			void camY.set(targetStation.y - 100, reduced ? { duration: 0 } : undefined);
+		}
+	});
+
+	function smoothMetroPath(stations: MetroStation[]): string {
+		if (stations.length === 0) return '';
+		if (stations.length === 1) return `M ${stations[0].x} ${stations[0].y}`;
+		if (stations.length === 2) {
+			return `M ${stations[0].x} ${stations[0].y} L ${stations[1].x} ${stations[1].y}`;
+		}
+		const tension = 0.22;
+		let d = `M ${stations[0].x} ${stations[0].y}`;
+		for (let i = 0; i < stations.length - 1; i++) {
+			const p0 = stations[Math.max(0, i - 1)];
+			const p1 = stations[i];
+			const p2 = stations[i + 1];
+			const p3 = stations[Math.min(stations.length - 1, i + 2)];
+
+			const cp1x = p1.x + (p2.x - p0.x) * tension;
+			const cp1y = p1.y + (p2.y - p0.y) * tension;
+			const cp2x = p2.x - (p3.x - p1.x) * tension;
+			const cp2y = p2.y - (p3.y - p1.y) * tension;
+
+			d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x} ${p2.y}`;
+		}
+		return d;
+	}
+
+	const metroLinePaths = metroLines.map((line) => ({
+		id: line.id,
+		color: line.color,
+		d: smoothMetroPath(line.stations)
+	}));
 
 	let selectedStartLine = $derived<MetroLine>(metroLines[selectedStartLineIndex]);
 	let selectedStartStation = $derived<MetroStation>(
@@ -1095,34 +1136,113 @@
 				</div>
 
 				<div class="map-canvas">
-					<svg viewBox="{viewBoxX} {viewBoxY} 200 200" class="metro-map">
-						{#each metroLines as line (line.id)}
-							<polyline
-								points={line.stations.map((s) => `${s.x},${s.y}`).join(' ')}
-								fill="none"
-								stroke={line.color}
-								stroke-width={line.id === currentLine.id ? '5' : '2.2'}
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								opacity={line.id === currentLine.id ? '0.95' : '0.35'}
-							/>
+					<svg viewBox="{camX.current} {camY.current} 200 200" class="metro-map">
+						<defs>
+							<pattern
+								id="metro-dot-grid"
+								width="16"
+								height="16"
+								patternUnits="userSpaceOnUse"
+							>
+								<circle cx="8" cy="8" r="0.7" fill={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)'} />
+							</pattern>
+						</defs>
+
+						<rect
+							x={camX.current - 20}
+							y={camY.current - 20}
+							width="240"
+							height="240"
+							fill="url(#metro-dot-grid)"
+						/>
+
+						<!-- Inactive metro lines -->
+						{#each metroLinePaths as line (line.id)}
+							{#if line.id !== currentLine.id}
+								<path
+									d={line.d}
+									fill="none"
+									stroke={line.color}
+									stroke-width="2.2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									opacity="0.24"
+								/>
+							{/if}
 						{/each}
 
-						{#each visibleMapStations as { station, idx: i } (i)}
-							{@const labelPos = getStationLabelPos(station, i)}
-							<g class="station-group">
+						<!-- Active metro line (soft outer casing + crisp core) -->
+						{#each metroLinePaths as line (line.id)}
+							{#if line.id === currentLine.id}
+								<path
+									d={line.d}
+									fill="none"
+									stroke={line.color}
+									stroke-width="9"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									opacity="0.14"
+								/>
+								<path
+									d={line.d}
+									fill="none"
+									stroke={line.color}
+									stroke-width="4.4"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									opacity="0.96"
+								/>
+							{/if}
+						{/each}
+
+						<!-- All stations along the active line -->
+						{#each currentLine.stations as station, i (i)}
+							{#if i !== currentIndex}
 								<circle
 									cx={station.x}
 									cy={station.y}
-									r={i === currentIndex ? 7 : 4.2}
-									fill={i === currentIndex
-										? currentLine.color
-										: i < currentIndex
-											? currentLine.color
-											: '#94a3b8'}
-									stroke={isDark ? '#11141B' : '#FFFFFF'}
-									stroke-width="2"
+									r={Math.abs(i - currentIndex) === 1 ? 3.8 : 2.3}
+									fill={i < currentIndex ? currentLine.color : isDark ? '#11141B' : '#FFFFFF'}
+									stroke={i < currentIndex
+										? isDark
+											? '#11141B'
+											: '#FFFFFF'
+										: currentLine.color}
+									stroke-width={Math.abs(i - currentIndex) === 1 ? '1.6' : '1.2'}
+									opacity={Math.abs(i - currentIndex) === 1 ? '1' : '0.65'}
 								/>
+							{/if}
+						{/each}
+
+						<!-- Adjacent station labels + active station node & label on top -->
+						{#each visibleMapStations as { station, idx: i } (i)}
+							{@const labelPos = getStationLabelPos(station, i)}
+							<g class="station-group">
+								{#if i === currentIndex}
+									<circle
+										cx={station.x}
+										cy={station.y}
+										r="13"
+										fill="none"
+										stroke={currentLine.color}
+										stroke-width="1.8"
+										class="pulse-ring"
+									/>
+									<circle
+										cx={station.x}
+										cy={station.y}
+										r="6.5"
+										fill={currentLine.color}
+										stroke={isDark ? '#11141B' : '#FFFFFF'}
+										stroke-width="2.2"
+									/>
+									<circle
+										cx={station.x}
+										cy={station.y}
+										r="2.2"
+										fill={isDark ? '#11141B' : '#FFFFFF'}
+									/>
+								{/if}
 								<text
 									x={labelPos.x}
 									y={labelPos.y}
@@ -1135,18 +1255,6 @@
 								</text>
 							</g>
 						{/each}
-
-						{#if !gameFinished && targetStation}
-							<circle
-								cx={targetStation.x}
-								cy={targetStation.y}
-								r="12.5"
-								fill="none"
-								stroke={currentLine.color}
-								stroke-width="2"
-								class="pulse-ring"
-							/>
-						{/if}
 					</svg>
 				</div>
 			</section>
