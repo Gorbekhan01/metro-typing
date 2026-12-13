@@ -1860,9 +1860,13 @@
 		line-height: 1.5;
 		text-align: center;
 		user-select: none;
+		white-space: pre-wrap;
+		font-variant-ligatures: no-common-ligatures contextual;
 		font-feature-settings:
-			'liga' 1,
-			'calt' 1;
+			'liga' 0,
+			'dlig' 0,
+			'calt' 1,
+			'rlig' 1;
 	}
 
 	.ghost-text-chars span {
