@@ -94,7 +94,7 @@ export const metroLines = [
 				name: 'آیت‌الله طالقانی',
 				x: 953,
 				y: 555,
-				nameFa: 'آیت‌الله طالقانی',
+				nameFa: 'آیت اله طالقانی',
 				nameEn: 'Ayatollah Taleghani'
 			},
 			{
@@ -462,7 +462,7 @@ export const metroLines = [
 				name: 'خواجه عبدالله انصاری',
 				x: 999,
 				y: 490,
-				nameFa: 'خواجه عبدالله انصاری',
+				nameFa: 'خواجه عبداله انصاری',
 				nameEn: 'Khajeh Abdollah-e Ansari'
 			},
 			{
@@ -688,7 +688,7 @@ export const metroLines = [
 				name: 'دکتر حبیب‌الله',
 				x: 869,
 				y: 567,
-				nameFa: 'دکتر حبیب‌الله',
+				nameFa: 'دکتر اله',
 				nameEn: 'Doctor Habibollah'
 			},
 			{
@@ -888,7 +888,7 @@ export const metroLines = [
 				name: 'آیت‌الله کاشانی',
 				x: 804,
 				y: 494,
-				nameFa: 'آیت‌الله کاشانی',
+				nameFa: 'آیت اله کاشانی',
 				nameEn: 'Ayatollah Kashani'
 			},
 			{
